@@ -244,7 +244,7 @@ sesión y le aviso por el tablero.
 | Su clave API propia, ámbito **sesión** | Ezequiel la genera en el tablero |
 | `CLAUDE.md` en la raíz del repo de la app | se escribe una vez por app, con el molde (`ESTATUTO-PLANTILLA.md` + la ficha de `FICHAS-APPS.md`) y **sin la identidad de nadie** |
 | `.claude/settings.json` del proyecto con `agent.slug=tute` | se copia de `proyecto.settings.json.plantilla` |
-| El repo clonado | ver la ficha de la app en `FICHAS-APPS.md` |
+| El repo clonado | cada app tiene el suyo en `github.com/ezetarsi`: `sebigus-wms` (base `main`), `sebigus-tms` (`integracion`), `sebigus-catalogo` (`master`), `sebigus-preventa` (`main`), `sebigus-compras` (`master`), `sebigus-tablero` (`main`); los módulos de Odoo siguen en `ettt`. Su llave pública tiene que estar en **su** cuenta de GitHub y él invitado al repo |
 
 Y una advertencia que vale para todos los bloques: **el arranque no reemplaza al
 estatuto.** Si la sesión arranca sin `CLAUDE.md`, sabe quién es y qué no puede

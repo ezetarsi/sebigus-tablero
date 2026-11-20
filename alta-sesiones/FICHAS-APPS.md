@@ -19,11 +19,25 @@ Lo común a todas (no se cambia nunca):
 tablero, TMS-web) es siempre el mismo, así que va acá y no se repite en cada
 ficha:
 
-> Esta app **no está en git** (o su git es local y sin remoto): no hay rama que
-> publicar ni revisión que esperar. Lo que viaja es lo que empaquetás, y tu
-> trazabilidad es el **ticket**: dejá en él qué cambiaste y en qué versión salió.
-> Si además tocás módulos de Odoo, eso va por el repo `ettt` con su sesión y su
-> rama.
+> Desde el **20/11/2026 cada app web tiene su repo privado** en
+> `github.com/ezetarsi`. Clonás, trabajás en tu rama `tute_<app>/<tema>` y
+> **pusheás tu rama**; a la rama base no se pushea.
+>
+> | App | Repo (SSH) | Rama base |
+> |---|---|---|
+> | Catálogo web | `git@github.com:ezetarsi/sebigus-catalogo.git` | `master` |
+> | Preventa web | `git@github.com:ezetarsi/sebigus-preventa.git` | `main` |
+> | Compras web | `git@github.com:ezetarsi/sebigus-compras.git` | `master` |
+> | Tablero SebiDev | `git@github.com:ezetarsi/sebigus-tablero.git` | `main` |
+> | WMS (web + app) | `git@github.com:ezetarsi/sebigus-wms.git` | `main` |
+> | TMS (web) | `git@github.com:ezetarsi/sebigus-tms.git` | `integracion` |
+>
+> **Pero el repo no es el deploy, y esto es lo que más se confunde**: estas apps
+> **no tienen** el circuito de revisiones de `ettt`. Tener tu rama arriba no pone
+> nada en ningún servidor: lo que sale lo manda Ezequiel con el script de la app.
+> El repo es historia y respaldo; tu trazabilidad sigue siendo el **ticket**, con
+> el hash de tu rama escrito ahí. Si además tocás módulos de Odoo, eso sí va por
+> `ettt`, con su sesión, su rama y su revisión.
 
 > **El slug es siempre `tute`**, en todas sus sesiones. Lo que distingue una
 > sesión de otra es `{{PROYECTO}}`. Razón dura: el mapa rama → sesión del tablero
@@ -96,7 +110,7 @@ En la plantilla: **borrar el punto 6, dejar el 6bis.**
 | `{{PROYECTO}}` | `catalogo` |
 | `{{RAMA_PREFIJO}}` | `tute_catalogo` |
 | `{{CARPETA_LOCAL}}` | **`C:\odoo19`** — sí, la carpeta se llama `odoo19` y adentro vive el catálogo (`app/`). Es histórico; no la renombres, los scripts la tienen escrita |
-| `{{REPO}}` | **no está en git.** Viaja con `desplegar.sh` |
+| `{{REPO}}` | `sebigus-catalogo`, base `master`. El deploy es `desplegar.sh`, aparte del repo |
 | `{{TESTING}}` | `http://192.168.30.85:8095` |
 | `{{PROD}}` | `https://catalogo.sebigus.com.ar` |
 | `{{BASE}}` | SQLite · `data/catalogo.db` en cada servidor |
@@ -144,7 +158,7 @@ En la plantilla: **borrar el punto 6, dejar el 6bis.**
 | `{{PROYECTO}}` | `preventa` |
 | `{{RAMA_PREFIJO}}` | `tute_preventa` |
 | `{{CARPETA_LOCAL}}` | `C:\preventa` |
-| `{{REPO}}` | **no está en git.** Viaja con `tar | ssh` |
+| `{{REPO}}` | `sebigus-preventa`, base `main`. El deploy es `tar` + `ssh`, aparte del repo |
 | `{{TESTING}}` | `http://192.168.30.85:8096` |
 | `{{PROD}}` | `https://preventa.sebigus.com.ar` |
 | `{{BASE}}` | SQLite · `/mnt/datos/preventa` (prod), `data/` (testing) |
@@ -198,8 +212,8 @@ En la plantilla: **borrar el punto 6, dejar el 6bis.**
 | `{{APP}}` | Compras web |
 | `{{PROYECTO}}` | `compras` |
 | `{{RAMA_PREFIJO}}` | `tute_compras` |
-| `{{CARPETA_LOCAL}}` | `C:\compras` (repo git **local**, sin remoto) |
-| `{{REPO}}` | git local; el deploy manda **el commit**, no el árbol |
+| `{{CARPETA_LOCAL}}` | `C:\compras` (repo git, remoto `sebigus-compras`) |
+| `{{REPO}}` | `sebigus-compras`, base `master`; el deploy manda **el commit**, no el árbol |
 | `{{TESTING}}` | `http://192.168.30.85:8101` |
 | `{{PROD}}` | `https://compras.sebigus.com.ar` |
 | `{{BASE}}` | SQLite · `data/` (no viaja nunca) |
@@ -243,7 +257,7 @@ En la plantilla: **borrar el punto 6, dejar el 6bis.**
 | `{{PROYECTO}}` | `tickets` |
 | `{{RAMA_PREFIJO}}` | `tute_tickets` |
 | `{{CARPETA_LOCAL}}` | `C:\tickets` |
-| `{{REPO}}` | no está en git |
+| `{{REPO}}` | `sebigus-tablero`, base `main` |
 | `{{TESTING}}` | **no hay**: el tablero vive sólo en producción |
 | `{{PROD}}` | `https://tickets.sebigus.com.ar` (8098, usuario `tickets`) |
 | `{{BASE}}` | SQLite · `/opt/tickets/data/tickets.db` |
@@ -276,7 +290,7 @@ Mixto: los módulos de Odoo (`wms_*`, `stock_wms`, `stock_erp`) van por el repo
 | `{{PROYECTO}}` | `wms` |
 | `{{RAMA_PREFIJO}}` | `tute_wms` |
 | `{{CARPETA_LOCAL}}` | `C:\wms` (web, app Android, docs) + el clon de `ettt` (módulos) |
-| `{{REPO}}` | `ettt` para los módulos; `C:\wms` para la web y la app |
+| `{{REPO}}` | `ettt` para los módulos; `sebigus-wms` (base `main`) para la web y la app |
 | `{{TESTING}}` | `https://wms-staging.sebigus.com.ar` → base `wms_staging` |
 | `{{PROD}}` | el Odoo de producción (`odoo.sebigus.com.ar`) |
 | `{{BASE}}` | PostgreSQL · `wms_staging` (copia neutralizada de `odoo_prod`) |
@@ -310,7 +324,7 @@ de Odoo en `ettt`.
 | `{{PROYECTO}}` | `tms` |
 | `{{RAMA_PREFIJO}}` | `tute_tms` |
 | `{{CARPETA_LOCAL}}` | `C:\tms` (web) + el clon de `ettt` (`tms_service`) |
-| `{{REPO}}` | `C:\tms` (Node, drizzle) y `ettt` |
+| `{{REPO}}` | `sebigus-tms` (base `integracion`; Node, drizzle) y `ettt` para `tms_service` |
 | `{{TESTING}}` | local (`npm run dev`); no hay instalación de pruebas en el server |
 | `{{PROD}}` | `https://tms.sebigus.com.ar` (8099, usuario `tms`, `/opt/tms`) |
 | `{{BASE}}` | la del TMS en el server (`/opt/tms`); el ruteo lo da `osrm.service` |

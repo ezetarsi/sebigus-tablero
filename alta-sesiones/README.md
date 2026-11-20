@@ -138,6 +138,8 @@ quién avisarle), que es justo donde una sesión se equivoca sola:
 | `ESTATUTO-PLANTILLA.md` | el molde de un estatuto de sesión: se copia y se completa su ficha. **Control final: `grep -n "{{"` no tiene que devolver nada** — un placeholder sin llenar no da error, la sesión lee «producción» donde debería haber una ruta y actúa |
 | `FICHAS-APPS.md` | los valores ya verificados de cada terreno (Odoo-módulo, catálogo, preventa, compras, tablero, WMS, TMS), listos para pegar en el molde |
 | `ENTRE-SESIONES.md` | el mapa de quién es dueño de qué y cómo se trabaja un pedido que cruza sesiones. Es parte del estatuto de **todas** |
+| `ARRANQUE-SESIONES.md` | el bloque de ~10 líneas que se **pega** al crear cada sesión: le da la identidad, que no puede vivir en el repo porque el repo es compartido. El terreno lo pone el `CLAUDE.md` de cada app |
+| `PARA-MATI.md` | el mensaje listo para mandarle a él: qué hacer una vez, cómo clona, qué pega y qué no se toca. La clave va por un canal aparte |
 | `../TUTE-preventa.md` | el ejemplo armado de punta a punta |
 
 Lo que no puede faltar en el estatuto de una persona, porque es lo que no se
