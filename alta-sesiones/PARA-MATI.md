@@ -22,9 +22,10 @@ sabe de lo suyo y no se mete en lo ajeno.
 
 ## Lo que tenés que hacer una vez
 
-1. **Subí tu llave pública SSH a tu cuenta de GitHub** (`TutteOviedo`). Si no
-   tenés par de llaves: `ssh-keygen -t ed25519 -C "matias.oviedo@sebigus.com.ar"`
-   y pegás el contenido del `.pub` en GitHub → Settings → SSH and GPG keys.
+1. **Subí tu llave pública a tu cuenta de GitHub** (`TutteOviedo`): es la misma
+   que ya nos pasaste (`SHA256:hia5JQLo34auUEy3ccsdjt7xXN91j/TBSCBngbQlAuA`), y
+   va en GitHub → Settings → SSH and GPG keys. En los servidores ya está puesta;
+   lo único que falta es eso, que es de tu cuenta y lo hacés vos.
 2. **Aceptá las invitaciones** a los repos (te llegan por mail).
 3. **Guardá tu clave del tablero** (te la paso aparte). Es tuya, ámbito sesión:
    no la pegues en ningún archivo del repo ni la compartas.
@@ -36,6 +37,21 @@ sabe de lo suyo y no se mete en lo ajeno.
    git config user.name  "Matías Oviedo"
    git config user.email "matias.oviedo@sebigus.com.ar"
    ```
+
+## Tus accesos a los servidores
+
+Ya están hechos, con la llave que pasaste. No hace falta contraseña.
+
+| Dónde | Cómo entrás | Qué tenés |
+|---|---|---|
+| Producción | `ssh tute@191.239.245.105` | usuario propio, **sin sudo**, home `/mnt/datos/tute` |
+| Testing | `ssh sebigus-sv@192.168.30.85` | cuenta compartida del equipo, con tu llave propia |
+| Odoo v15 (el que la empresa usa hoy) | **no tenés, y es a propósito** | si necesitás un dato de ahí, pedilo |
+
+**Producción se mira, no se toca.** Tu usuario no puede leer las bases de las
+apps ni sus `.env`, y eso está así a propósito: no es desconfianza, es que un
+error ahí lo paga la empresa facturando. Si para resolver algo necesitás leer
+algo que no alcanzás, pedilo y se evalúa; no hay que forzar nada.
 
 ## Cómo se crea cada sesión
 
