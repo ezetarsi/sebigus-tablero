@@ -1,0 +1,30 @@
+{
+  "enableWorkflows": true,
+  "skipWorkflowUsageWarning": true,
+  "effortLevel": "xhigh",
+  "fallbackModel": [
+    "fable",
+    "sonnet"
+  ],
+  "crossSessionInbound": "accept",
+  "autoUpdatesChannel": "latest",
+  "tui": "fullscreen",
+  "theme": "dark",
+  "agentPushNotifEnabled": true,
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Bash(*)",
+      "PowerShell(*)",
+      "WebFetch(domain:*)"
+    ]
+  },
+  "env": {
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_METRICS_EXPORTER": "otlp",
+    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+    "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT": "https://tickets.sebigus.com.ar/telemetria/v1/metrics",
+    "OTEL_EXPORTER_OTLP_HEADERS": "X-API-Key=PEGAR_LA_CLAVE_DEL_TABLERO",
+    "OTEL_METRIC_EXPORT_INTERVAL": "60000"
+  }
+}

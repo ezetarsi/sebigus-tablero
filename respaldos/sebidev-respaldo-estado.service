@@ -1,0 +1,8 @@
+[Unit]
+Description=Estado de los respaldos para la sonda del tablero
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/sebidev-respaldo estado
+Nice=15
+UMask=0027

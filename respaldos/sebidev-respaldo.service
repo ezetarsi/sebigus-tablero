@@ -1,0 +1,13 @@
+[Unit]
+Description=Respaldo nocturno de las plataformas (tablero SebiDev)
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/sebidev-respaldo correr
+# Que no le robe maquina a Odoo: prioridad baja de CPU y de disco.
+Nice=15
+IOSchedulingClass=idle
+UMask=0077
+TimeoutStartSec=8h

@@ -1,0 +1,7 @@
+{
+  "repo": "/opt/odoo19/custom_addons/ettt",
+  "base": "main",
+  "patrones": ["hr_tito", "tito_*", "it_*", "rrhh_*"],
+  "destino_por_defecto": "testing",
+  "base_tablero": "https://tickets.sebigus.com.ar"
+}

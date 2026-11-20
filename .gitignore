@@ -1,0 +1,14 @@
+# Datos de runtime: viven en el server, jamás en un repo ni en un deploy
+data/
+*.log
+tunel-url.txt
+venv/
+__pycache__/
+*.pyc
+
+# Config local del hook: session_id y clave, propios de cada maquina
+hooks/entorno.conf
+hooks/sesiones.conf
+
+# Config local de Claude Code
+.claude/settings.local.json

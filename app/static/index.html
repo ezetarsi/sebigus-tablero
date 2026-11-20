@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>SebiDev · Tablero de desarrollo</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎫</text></svg>">
+  <link rel="stylesheet" href="/static/css/app.css?v=26">
+</head>
+<body>
+  <div id="fondo-glow"></div>
+
+  <div id="login" hidden>
+    <div class="caja">
+      <img class="logo" src="/static/img/sebigus.png" alt="Sebigus">
+      <h1>SebiDev</h1>
+      <p class="sub">Tablero de tickets de desarrollo</p>
+      <form id="form-login">
+        <label for="login-email">Correo</label>
+        <input class="campo" id="login-email" type="email" autocomplete="username" required>
+        <label for="login-clave">Contraseña</label>
+        <input class="campo" id="login-clave" type="password" autocomplete="current-password" required>
+        <div class="mensaje" id="login-mensaje"></div>
+        <button class="boton primario" type="submit" style="width:100%; justify-content:center; margin-top:6px">Entrar</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <aside id="menu">
+      <div class="marca-app">
+        <img src="/static/img/sebigus.png" alt="">
+        <b>SebiDev</b>
+      </div>
+      <nav id="nav">
+        <button data-vista="tablero"><span class="ico">📊</span> Tablero</button>
+        <button data-vista="tickets"><span class="ico">🎫</span> Tickets</button>
+        <button data-vista="aprobaciones"><span class="ico">✋</span> Aprobaciones<span class="globo" id="globo-aprobaciones" hidden></span></button>
+        <button data-vista="agentes"><span class="ico">🤖</span> Agentes</button>
+        <button data-vista="servidor"><span class="ico">🖥️</span> Servidor<span class="globo" id="globo-servidor" hidden></span></button>
+        <button data-vista="revisiones"><span class="ico">🔀</span> Revisiones<span class="globo" id="globo-revisiones" hidden></span></button>
+        <button data-vista="respaldos"><span class="ico">🛟</span> Respaldos<span class="globo" id="globo-respaldos" hidden></span></button>
+        <button data-vista="contextos"><span class="ico">📚</span> Contextos</button>
+        <button data-vista="ajustes"><span class="ico">⚙️</span> Ajustes</button>
+      </nav>
+      <div class="abajo">
+        <span class="punto"></span>
+        <span id="usuario-nombre"></span>
+        <button id="salir" title="Cerrar sesión">⏻</button>
+      </div>
+    </aside>
+    <main id="contenido">
+      <header id="cabecera">
+        <div>
+          <h1 id="titulo-vista"></h1>
+          <div class="sub" id="subtitulo-vista"></div>
+        </div>
+        <div id="acciones-vista"></div>
+        <button id="campana" title="Notificaciones">🔔<span class="globo" id="globo-notif" hidden></span></button>
+      </header>
+      <div id="vista"></div>
+    </main>
+  </div>
+
+  <div id="panel-notif" hidden></div>
+  <div id="tooltip-grafico" hidden></div>
+  <div id="modal-fondo" hidden><div id="modal"></div></div>
+  <div id="avisos"></div>
+
+  <script src="/static/js/graficos.js?v=18"></script>
+  <script src="/static/js/app.js?v=49"></script>
+</body>
+</html>

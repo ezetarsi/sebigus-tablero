@@ -1,0 +1,20 @@
+{
+  "destino": "/mnt/datos/respaldos",
+  "grupo_lector": "admin",
+  "items": [
+    {"clave": "odoo_prod", "etiqueta": "Odoo 19 · base", "tipo": "postgres",
+     "base": "odoo_prod", "cada_dias": 1, "retener": 7},
+    {"clave": "odoo_prod_adjuntos", "etiqueta": "Odoo 19 · adjuntos", "tipo": "carpeta",
+     "ruta": "/mnt/datos/odoo19/data/filestore/odoo_prod", "cada_dias": 1, "retener": 7},
+    {"clave": "tablero", "etiqueta": "Tablero SebiDev", "tipo": "sqlite",
+     "ruta": "/mnt/datos/tickets/tickets.db", "cada_dias": 1, "retener": 7},
+    {"clave": "catalogo", "etiqueta": "Catálogo · base", "tipo": "sqlite",
+     "ruta": "/mnt/datos/catalogo/catalogo.db", "cada_dias": 1, "retener": 7},
+    {"clave": "preventa", "etiqueta": "Preventa · base", "tipo": "sqlite",
+     "ruta": "/mnt/datos/preventa/preventa.db", "cada_dias": 1, "retener": 7},
+    {"clave": "catalogo_fotos", "etiqueta": "Catálogo · fotos", "tipo": "carpeta",
+     "ruta": "/opt/catalogo/app/static/img", "cada_dias": 7, "retener": 3},
+    {"clave": "preventa_fotos", "etiqueta": "Preventa · fotos", "tipo": "carpeta",
+     "ruta": "/mnt/datos/preventa/fotos", "cada_dias": 7, "retener": 3}
+  ]
+}

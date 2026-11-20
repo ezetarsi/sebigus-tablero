@@ -1,0 +1,5 @@
+{
+  "env": {
+    "OTEL_RESOURCE_ATTRIBUTES": "agent.slug=CAMBIAR_POR_TU_SLUG"
+  }
+}

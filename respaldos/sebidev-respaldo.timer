@@ -1,0 +1,12 @@
+[Unit]
+Description=Respaldo nocturno, 03:00 hora argentina
+
+[Timer]
+# El server esta en UTC: 06:00 UTC = 03:00 ART. Persistent: si la maquina estuvo
+# apagada a esa hora, corre apenas arranca en vez de saltearse el dia.
+OnCalendar=*-*-* 06:00:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

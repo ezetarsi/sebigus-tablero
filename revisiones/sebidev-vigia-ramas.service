@@ -1,0 +1,14 @@
+[Unit]
+Description=Vigia de ramas: publica los pushes para revisar en el tablero
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# La clave API va por EnvironmentFile (VIGIA_CLAVE), nunca en el JSON ni en la
+# linea de comandos, que cualquiera ve con un ps.
+EnvironmentFile=/etc/sebidev-vigia-ramas.env
+ExecStart=/usr/bin/python3 /usr/local/sbin/sebidev-vigia-ramas
+Nice=10
+UMask=0077
+TimeoutStartSec=20min

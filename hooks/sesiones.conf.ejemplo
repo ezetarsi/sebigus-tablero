@@ -1,0 +1,22 @@
+# Qué sesión es cuál, para el hook de arranque (sesion-inicio.sh).
+#
+# Copiar a  sesiones.conf  y completar. Este archivo es PROPIO DE CADA MÁQUINA:
+# los session_id los genera Claude Code al crear cada sesión, así que los de
+# Ezequiel no sirven en la máquina de Tito ni al revés.
+#
+# Formato, una línea por sesión:
+#     <session_id>  <slug del agente>
+#
+# El slug tiene que ser uno de los que existen en el tablero (diagnostico,
+# soporte, it, rrhh, catalogo, ...). Si el session_id no está acá, el hook sale
+# en silencio, que es el comportamiento de siempre.
+#
+# CÓMO SACAR EL session_id DE UNA SESIÓN:
+#   1. Abrila y dejá que arranque.
+#   2. Mirá la última línea de  hooks/sesion-inicio.log : el hook anota SIEMPRE
+#      el id que le llegó, justamente para esto.
+#   3. Pegá ese id acá con su slug y reiniciá la sesión.
+#
+# Ejemplo:
+# 18701b78-d439-4c5f-9dbd-ad0848b4485d  diagnostico
+# 7c2a91f0-1234-5678-9abc-def012345678  soporte

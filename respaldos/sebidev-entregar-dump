@@ -1,0 +1,81 @@
+#!/bin/bash
+# Lo UNICO que puede correr la llave de testing en produccion.
+#
+# Va como `command=` + `restrict` en el authorized_keys de admin, asi que no
+# importa que comando pida el que se conecta: siempre corre esto, y esto solo
+# sabe hacer tres cosas. Probado: con esa llave, `cat /etc/shadow` contesta
+# "esta llave solo entrega el dump".
+#
+# Produccion no abre nada hacia la LAN: la copia la TIRA el que la recibe.
+#
+#   tamano        cuanto pesa la base (para la barra de progreso)
+#   dump          pg_dump -Fc EN VIVO por stdout (el boton de copia a testing)
+#   dump-sin-sueldos   igual, pero SIN los datos de liquidacion de sueldos
+#
+# Por que existe el tercero (06/11, pedido de Ezequiel): los respaldos vivian
+# solo en este server y la unica copia afuera eran los snapshots de Azure.
+# Testing se lleva ahora una copia diaria de la base de produccion, pero LOS
+# SUELDOS NO SALEN DE ACA. Los dumps que ya estan en /mnt/datos/respaldos
+# traen la liquidacion adentro, asi que no se copian: se genera uno nuevo con
+# las tablas de sueldos vacias.
+set -euo pipefail
+
+BASE="${COPIA_BASE:-odoo_prod}"
+PEDIDO="${SSH_ORIGINAL_COMMAND:-dump}"
+
+# Las tablas cuya DATA no viaja. Se excluye el dato, no la tabla: el esquema
+# tiene que estar para que el restore y Odoo funcionen igual.
+SIN_DATOS=(
+  hr_payroll_salary          # la liquidacion
+  hr_payroll_salary_line     # sus renglones, que es donde esta la plata
+  hr_employee_salary         # sueldo por empleado
+  hr_employee_salary_wizard
+  hr_salary_slip             # recibos
+  hr_salary_slip_line
+  hr_salary_slip_run
+  hr_salary_advance          # adelantos de sueldo
+  hr_salary_advance_installment
+  hr_salary_increase_wizard
+  hr_salary_increase_wizard_line
+)
+# hr_salary_concept NO se excluye a proposito: son los conceptos (Basico,
+# Antiguedad...), configuracion del modulo, no plata de nadie.
+
+# El sueldo tambien puede vivir en una COLUMNA (hr_employee.wage,
+# hr_version.wage). Hoy estan las dos vacias en produccion, pero el dia que se
+# carguen, excluir tablas no alcanza: el dump se las llevaria igual. Por eso
+# se chequea y se corta antes de entregar nada. Falla ruidosa y no silenciosa.
+columnas_con_sueldo() {
+  sudo -n -u postgres psql -At -d "$BASE" -c "
+    select coalesce(sum(n),0) from (
+      select count(*) n from hr_employee where wage is not null and wage <> 0
+      union all
+      select count(*) from hr_version where wage is not null and wage <> 0
+    ) t" 2>/dev/null || echo 0
+}
+
+case "$PEDIDO" in
+  tamano)
+    exec sudo -n -u postgres psql -At -d postgres \
+         -c "SELECT pg_database_size('$BASE');"
+    ;;
+  dump|"")
+    exec sudo -n -u postgres pg_dump -Fc --no-owner --no-acl "$BASE"
+    ;;
+  dump-sin-sueldos)
+    cuantos="$(columnas_con_sueldo)"
+    if [ "${cuantos:-0}" -gt 0 ]; then
+      echo "hay $cuantos registro(s) con sueldo en hr_employee.wage o" >&2
+      echo "hr_version.wage: excluir tablas NO alcanza y no entrego nada." >&2
+      echo "Hay que agregar esas columnas al saneado antes de seguir." >&2
+      exit 65
+    fi
+    args=()
+    for t in "${SIN_DATOS[@]}"; do args+=(--exclude-table-data="public.$t"); done
+    exec sudo -n -u postgres pg_dump -Fc --no-owner --no-acl "${args[@]}" "$BASE"
+    ;;
+  *)
+    echo "esta llave solo entrega el dump (pedido: '$PEDIDO')" >&2
+    exit 64
+    ;;
+esac
