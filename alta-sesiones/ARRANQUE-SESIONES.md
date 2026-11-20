@@ -14,12 +14,21 @@ la sesión, y que alcanzan para que la sesión se configure sola.
 4. La sesión hace el resto: contextos, bandeja, ticket
 ```
 
-El paso 2 es el que hace que no haya que pegar 400 líneas: **el estatuto de cada
-sesión se guarda como `CLAUDE.md` en la carpeta de su app**, y Claude Code lo
-carga en cada sesión que se abra ahí, sin que nadie se acuerde de pegarlo. El
-bloque que se pega es corto a propósito, y es autosuficiente: si la sesión se
-abre en otra carpeta y no hay `CLAUDE.md`, igual sabe quién es y qué no puede
-hacer.
+El paso 2 es el que hace que no haya que pegar 400 líneas: **cada app lleva su
+`CLAUDE.md` en la raíz del repo**, y Claude Code lo carga en toda sesión que se
+abra ahí, sin que nadie se acuerde de pegarlo.
+
+Y hay una división que conviene entender, porque es la que evita un lío: el
+`CLAUDE.md` es **del terreno**, no de la persona. Dice qué es la app, qué leer
+primero, dónde corre, cómo se despliega y qué no se toca — y lo leen **todas** las
+sesiones que trabajen ahí, las de Mati y las de Ezequiel. La **identidad** —quién
+sos, tu slug, tu `proyecto`, tus ramas— no puede vivir en el repo por eso mismo:
+va en el bloque que se pega. Por eso el bloque es corto pero autosuficiente: si
+la sesión se abre en una carpeta sin `CLAUDE.md`, igual sabe quién es y qué no
+puede hacer.
+
+Hoy ya tienen su `CLAUDE.md`: **`C:\wms`** y **`C:\tms`**, que son los dos
+terrenos de Mati.
 
 **Lo único que cambia entre un bloque y otro son tres palabras**: la app, el
 `proyecto` y el prefijo de rama. Están todos escritos abajo, listos.
@@ -35,8 +44,9 @@ Tablero SebiDev: https://tickets.sebigus.com.ar · header X-API-Key: <TU CLAVE>
   slug/agente: tute   ·   proyecto: <PROYECTO>   ·   ramas: tute_<PROYECTO>/<tema>
 
 Antes de hacer nada, en este orden:
-1. Leé el CLAUDE.md de esta carpeta: es el estatuto completo de esta sesión
-   (servidores, ambientes, bases, deploy, qué no es mío). Si no está, pedímelo.
+1. Leé el CLAUDE.md de esta carpeta: es el estatuto del terreno (qué leer
+   primero, dónde corre, ambientes, bases, deploy y qué no se toca). Si no
+   está, pedímelo.
 2. Leé los tres contextos del tablero: GET /api/contextos/NEGOCIO, /OPERATIVO y
    /TECNICO.
 3. Mirá tu bandeja: GET /api/mensajes?agente=tute&pendientes=1, y marcá leído lo
@@ -62,8 +72,9 @@ Tablero SebiDev: https://tickets.sebigus.com.ar · header X-API-Key: <TU CLAVE>
   slug/agente: tute   ·   proyecto: wms   ·   ramas: tute_wms/<tema>
 
 Antes de hacer nada, en este orden:
-1. Leé el CLAUDE.md de esta carpeta: es el estatuto completo de esta sesión
-   (servidores, ambientes, bases, deploy, qué no es mío). Si no está, pedímelo.
+1. Leé el CLAUDE.md de esta carpeta: es el estatuto del terreno (qué leer
+   primero, dónde corre, ambientes, bases, deploy y qué no se toca). Si no
+   está, pedímelo.
 2. Leé los tres contextos del tablero: GET /api/contextos/NEGOCIO, /OPERATIVO y
    /TECNICO. El OPERATIVO es el que más te va a servir: es la operación del
    depósito.
@@ -87,8 +98,9 @@ Tablero SebiDev: https://tickets.sebigus.com.ar · header X-API-Key: <TU CLAVE>
   slug/agente: tute   ·   proyecto: tms   ·   ramas: tute_tms/<tema>
 
 Antes de hacer nada, en este orden:
-1. Leé el CLAUDE.md de esta carpeta: es el estatuto completo de esta sesión
-   (servidores, ambientes, bases, deploy, qué no es mío). Si no está, pedímelo.
+1. Leé el CLAUDE.md de esta carpeta: es el estatuto del terreno (qué leer
+   primero, dónde corre, ambientes, bases, deploy y qué no se toca). Si no
+   está, pedímelo.
 2. Leé los tres contextos del tablero: GET /api/contextos/NEGOCIO, /OPERATIVO y
    /TECNICO.
 3. Mirá tu bandeja: GET /api/mensajes?agente=tute&pendientes=1, y marcá leído lo
@@ -111,8 +123,9 @@ Tablero SebiDev: https://tickets.sebigus.com.ar · header X-API-Key: <TU CLAVE>
   slug/agente: tute   ·   proyecto: preventa   ·   ramas: tute_preventa/<tema>
 
 Antes de hacer nada, en este orden:
-1. Leé el CLAUDE.md de esta carpeta: es el estatuto completo de esta sesión
-   (servidores, ambientes, bases, deploy, qué no es mío). Si no está, pedímelo.
+1. Leé el CLAUDE.md de esta carpeta: es el estatuto del terreno (qué leer
+   primero, dónde corre, ambientes, bases, deploy y qué no se toca). Si no
+   está, pedímelo.
 2. Leé los tres contextos del tablero: GET /api/contextos/NEGOCIO, /OPERATIVO y
    /TECNICO.
 3. Mirá tu bandeja: GET /api/mensajes?agente=tute&pendientes=1, y marcá leído lo
@@ -140,8 +153,9 @@ Tablero SebiDev: https://tickets.sebigus.com.ar · header X-API-Key: <TU CLAVE>
   slug/agente: tute   ·   proyecto: catalogo   ·   ramas: tute_catalogo/<tema>
 
 Antes de hacer nada, en este orden:
-1. Leé el CLAUDE.md de esta carpeta: es el estatuto completo de esta sesión
-   (servidores, ambientes, bases, deploy, qué no es mío). Si no está, pedímelo.
+1. Leé el CLAUDE.md de esta carpeta: es el estatuto del terreno (qué leer
+   primero, dónde corre, ambientes, bases, deploy y qué no se toca). Si no
+   está, pedímelo.
 2. Leé los tres contextos del tablero: GET /api/contextos/NEGOCIO, /OPERATIVO y
    /TECNICO.
 3. Mirá tu bandeja: GET /api/mensajes?agente=tute&pendientes=1, y marcá leído lo
@@ -168,8 +182,9 @@ Tablero SebiDev: https://tickets.sebigus.com.ar · header X-API-Key: <TU CLAVE>
   slug/agente: tute   ·   proyecto: compras   ·   ramas: tute_compras/<tema>
 
 Antes de hacer nada, en este orden:
-1. Leé el CLAUDE.md de esta carpeta: es el estatuto completo de esta sesión
-   (servidores, ambientes, bases, deploy, qué no es mío). Si no está, pedímelo.
+1. Leé el CLAUDE.md de esta carpeta: es el estatuto del terreno (qué leer
+   primero, dónde corre, ambientes, bases, deploy y qué no se toca). Si no
+   está, pedímelo.
 2. Leé los tres contextos del tablero: GET /api/contextos/NEGOCIO, /OPERATIVO y
    /TECNICO.
 3. Mirá tu bandeja: GET /api/mensajes?agente=tute&pendientes=1, y marcá leído lo
@@ -198,7 +213,7 @@ Tablero SebiDev: https://tickets.sebigus.com.ar · header X-API-Key: <TU CLAVE>
   slug/agente: tute   ·   proyecto: <MODULO>   ·   ramas: tute_<MODULO>/<tema>
 
 Antes de hacer nada, en este orden:
-1. Leé el CLAUDE.md de esta carpeta: es el estatuto completo de esta sesión.
+1. Leé el CLAUDE.md de esta carpeta: es el estatuto del terreno.
 2. Leé los tres contextos del tablero: GET /api/contextos/NEGOCIO, /OPERATIVO y
    /TECNICO.
 3. Mirá tu bandeja: GET /api/mensajes?agente=tute&pendientes=1, y marcá leído lo
@@ -227,7 +242,7 @@ sesión y le aviso por el tablero.
 | Qué | Quién |
 |---|---|
 | Su clave API propia, ámbito **sesión** | Ezequiel la genera en el tablero |
-| `CLAUDE.md` en la carpeta de la app | se genera del molde (`ESTATUTO-PLANTILLA.md` + la ficha de la app) |
+| `CLAUDE.md` en la raíz del repo de la app | se escribe una vez por app, con el molde (`ESTATUTO-PLANTILLA.md` + la ficha de `FICHAS-APPS.md`) y **sin la identidad de nadie** |
 | `.claude/settings.json` del proyecto con `agent.slug=tute` | se copia de `proyecto.settings.json.plantilla` |
 | El repo clonado | ver la ficha de la app en `FICHAS-APPS.md` |
 
