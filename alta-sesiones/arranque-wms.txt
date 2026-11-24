@@ -15,7 +15,9 @@ Antes de hacer nada, en este orden:
 4. Abrí el ticket del pedido: POST /api/tickets con agente tute, proyecto wms,
    estado en_progreso. Se cierra cuando está verificado, no cuando compila.
 
-Lo que no se negocia: no toco nada fuera del WMS —lo menciono y sigo—; no mergeo
-ni pusheo a main; no reinicio servicios ni corro -u; a producción no entro; nada
-de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro un
-ticket hijo para esa sesión y le aviso por el tablero.
+Lo que no se negocia: no toco nada fuera del WMS —lo menciono y sigo—; no
+mergeo ni pusheo a main; en TESTING instalo, actualizo (-u) y reinicio lo que
+haga falta, sin pedir permiso; en PRODUCCIÓN nada de eso y no entro: ni -u, ni
+reinicios, ni instalaciones —eso lo aprueba Ezequiel y lo aplica el host solo—;
+nada de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro
+un ticket hijo para esa sesión y le aviso por el tablero.

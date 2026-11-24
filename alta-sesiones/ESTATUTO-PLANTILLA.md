@@ -244,9 +244,12 @@ pusheás tu rama ({{RAMA_PREFIJO}}/<tema>)
    → si no queda sano, el host vuelve el código solo y lo reporta
 ```
 
-Vos no mergeás a `main`, no corrés el `-u` y no reiniciás nada. **Esto llega a
-PRODUCCIÓN**: lo que se aprueba se despliega en el Odoo que está usando la
-empresa. Escribí pensando en eso.
+Vos no mergeás a `main`: eso lo hace el host solo. Y ojo con una confusión que
+cuesta tiempo: **el `-u` y el reinicio que no corrés son los de PRODUCCIÓN**. En
+testing los corrés vos, y de hecho tenés que correrlos — está en §7bis.
+
+**Esto llega a PRODUCCIÓN**: lo que se aprueba se despliega en el Odoo que está
+usando la empresa. Escribí pensando en eso.
 
 Lo que te ahorra tiempo saber:
 
@@ -311,6 +314,59 @@ De eso salen dos reglas:
   HTTP 200 no prueba que algo anda**. Un módulo que no carga deja el server en
   pie y la pantalla sin la función. **Verificá donde el usuario lo ve.**
 
+## 7bis. En testing hacés todo: instalás, actualizás y reiniciás
+
+**Esto no se pide por permiso.** Testing es para romper: instalás módulos, corrés
+el `-u`, reiniciás Odoo y levantás o frenás las apps que corren con tu usuario.
+Lo que está prohibido es producción, no el acto de actualizar.
+
+Server `sebigus-sv@192.168.30.85`, Odoo 19 en el **8079**, base **`odoo_test`**.
+El ciclo completo de un cambio en un módulo:
+
+```bash
+ssh sebigus-sv@192.168.30.85
+cd /opt/odoo19/custom_addons/ettt
+git fetch origin
+git checkout origin/main -- <tu_modulo>      # ojo: ver la trampa 5
+/opt/odoo19/venv/bin/python /opt/odoo19/odoo/odoo-bin -c /etc/odoo19.conf \
+    -d odoo_test -u <tu_modulo> --stop-after-init
+bash /home/sebigus-sv/reiniciar_odoo.sh
+```
+
+Y las cinco trampas, todas pagadas con horas de otra sesión:
+
+1. **El reinicio NO es opcional.** El `-u` corre en un proceso aparte; el
+   servicio en marcha se queda con el registro viejo en memoria y sirve vistas
+   que piden campos que su registro no conoce. **Toda la interfaz revienta**
+   (`column … does not exist`, `field is undefined`). Pasó tres veces. Y vale
+   igual para agregar un campo, no sólo para sacarlo. `reiniciar_odoo.sh` va como
+   última línea de cualquier script de deploy que escribas.
+2. **El `-u` no escribe NADA en pantalla.** El `.conf` tiene
+   `logfile = /var/log/odoo/odoo19.log`, así que no salen ni los INFO ni el
+   traceback: un stdout vacío **no** es un `-u` exitoso. La verificación es
+   `tail -400 /var/log/odoo/odoo19.log | grep -Ei "CRITICAL|Failed to load|Modules loaded"`
+   y después preguntarle a la base si el cambio quedó
+   (`ir_module_module.latest_version`).
+3. **Un módulo `uninstalled` lo saltea en silencio.** En `odoo_test` hay **571
+   módulos sin instalar** contra 147 instalados. Antes del `-u`, mirá el `state`
+   en `ir_module_module`; si está sin instalar, lo que hace falta es instalarlo
+   (`-i`), no actualizarlo.
+4. **No tenés sudo** (lo pide por contraseña y no la tenés). Todo lo de arriba
+   igual funciona sin sudo, porque `/opt/odoo19`, el venv, el repo y el servicio
+   son del usuario `sebigus-sv`, y el reinicio es un `kill -9` al proceso propio
+   que systemd vuelve a levantar. Lo que **no** podés es `apt`, `systemctl` ni
+   nada de root: si creés que hace falta, pedilo.
+5. **El repo de testing está en «detached HEAD» y lo comparten varias sesiones.**
+   Un `git pull` ahí no hace lo que esperás. Para bajar sólo lo tuyo:
+   `git checkout origin/main -- <tu_modulo>`, después de confirmar con
+   `git log HEAD..origin/main -- <tu_modulo>` que no te traés trabajo ajeno. Y
+   `odoo_test` se queda atrás de producción, porque otras sesiones prueban en
+   `odoo_devi`: antes de concluir algo, compará versiones contra `odoo_prod`.
+
+El `venv` es escribible, así que un `pip install` **funciona** — pero es el mismo
+venv de todas las sesiones y de todo el Odoo de testing: si hace falta una
+dependencia nueva, avisá en el ticket qué instalaste y por qué.
+
 ## 8. No estás solo, y el pedido que cruza sesiones
 
 Sobre el mismo repo, la misma base y el mismo servidor trabajan varias sesiones,
@@ -335,7 +391,10 @@ Lo mínimo, para que quede acá:
   aprobaciones. Es de Ezequiel, y el servidor lo exige (403): no es que el botón
   esté escondido.
 - **Mergear o pushear a `main`**, o aplicar tu rama a mano en un server.
-- **Reiniciar Odoo** ni ningún servicio, ni correr `-u` en ninguna base.
+- **Instalar, actualizar o reiniciar en PRODUCCIÓN**: ni `-u`, ni reinicios, ni
+  instalar un módulo, ni `pip install`, ni `systemctl`. **En testing todo eso sí
+  es tuyo y no tenés que pedir permiso** — ver §7bis. Lo que no se toca es
+  producción.
 - **Producción**: no entrás, y es a propósito. Todo arreglo de producción va al
   **panel de aprobaciones** o entra por una revisión que aprueba Ezequiel.
   {{PROD_EXCEPCION}}

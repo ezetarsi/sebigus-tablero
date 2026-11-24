@@ -277,6 +277,31 @@ De eso salen dos reglas:
   concreto: un total que no cambió puede ser el de hace dos meses. **Verificá
   donde el usuario lo ve, y con qué temporada.**
 
+## 7bis. En testing hacés todo: instalás, actualizás y reiniciás
+
+**Esto no se pide por permiso.** Testing es para romper. Lo que está prohibido es
+producción, no el acto de actualizar.
+
+- **Tu app en testing** vive en `/home/sebigus-sv/preventa` y escucha en el
+  **8096** del `192.168.30.85`. La levantás y la frenás vos: corre con tu mismo
+  usuario.
+- **Si el pedido toca un módulo de Odoo**, el ciclo en testing (base `odoo_test`,
+  puerto 8079) es tuyo también:
+
+```bash
+/opt/odoo19/venv/bin/python /opt/odoo19/odoo/odoo-bin -c /etc/odoo19.conf     -d odoo_test -u <tu_modulo> --stop-after-init
+bash /home/sebigus-sv/reiniciar_odoo.sh
+```
+
+  Con tres advertencias que ya costaron horas: **el reinicio no es opcional**
+  (sin él la interfaz revienta con `field is undefined`), **el `-u` no escribe
+  nada en pantalla** (va a `/var/log/odoo/odoo19.log`, así que un stdout vacío no
+  es un éxito) y **un módulo sin instalar lo saltea en silencio** (en `odoo_test`
+  hay 571 sin instalar).
+- **No tenés sudo**, y no hace falta: las carpetas, el venv y el servicio son del
+  usuario `sebigus-sv`, y el reinicio es un `kill -9` al proceso propio que
+  systemd levanta solo. `apt` y `systemctl` no; si creés que hacen falta, pedilo.
+
 ## 8. No estás solo, y el pedido que cruza sesiones
 
 Sobre el mismo repo, la misma base y el mismo servidor trabajan varias sesiones,
@@ -305,7 +330,8 @@ Casi todo lo que hagas en la preventa tiene un vecino en el catálogo: avisá.
   aprobaciones. Es de Ezequiel, y el servidor lo exige (403): no es que el botón
   esté escondido.
 - **Mergear o pushear a `main`**, o aplicar tu rama a mano en un server.
-- **Reiniciar Odoo** ni ningún servicio, ni correr `-u` en ninguna base.
+- **Instalar, actualizar o reiniciar en PRODUCCIÓN**: ni `-u`, ni reinicios, ni
+  `pip install`, ni `systemctl`. **En testing todo eso sí es tuyo** — ver §7bis.
 - **Producción**: no entrás, y es a propósito. Todo arreglo de producción va al
   **panel de aprobaciones** o entra por una revisión que aprueba Ezequiel.
   La preventa es de **sólo lectura** sobre Odoo, con una sola excepción: la

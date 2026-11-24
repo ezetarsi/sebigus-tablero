@@ -97,8 +97,9 @@ pusheás tu rama (tute_loquesea)
    → si no queda sano, el host vuelve el código solo y lo reporta
 ```
 
-Vos no mergeás a `main`, no corrés el `-u` y no reiniciás nada. Lo que te
-conviene saber para no perder tiempo:
+Vos no mergeás a `main`: eso lo hace el host solo. Y **el `-u` y el reinicio que
+no corrés son los de PRODUCCIÓN** — en testing los corrés vos, y tenés que
+correrlos. Lo que te conviene saber para no perder tiempo:
 
 - **La aprobación es de un HASH, no de una rama.** Si pusheás un commit nuevo,
   lo aprobado antes ya no sirve.
@@ -149,7 +150,10 @@ Si desde casa te falta algo que sólo se ve por SSH —el log de Odoo, típicame
   aprobaciones. Es de Ezequiel, y el servidor lo exige (403), no es sólo que el
   botón no aparezca.
 - **Mergear a `main`**, pushear a `main`, o aplicar tu rama a mano en un server.
-- **Reiniciar Odoo** ni ningún servicio, ni correr `-u` en ninguna base.
+- **Instalar, actualizar o reiniciar en PRODUCCIÓN**: ni `-u`, ni reinicios, ni
+  instalar un módulo, ni `pip install`, ni `systemctl`. **En testing todo eso sí
+  es tuyo y no tenés que pedir permiso** — ver §7bis. Lo que no se toca es
+  producción.
 - **Producción**: no tenés acceso, y es a propósito. Todo arreglo de producción
   va al **panel de aprobaciones** o entra por una revisión que aprueba Ezequiel.
 - **Lo de otras sesiones**: el repo tiene varias manos. No commitees cambios

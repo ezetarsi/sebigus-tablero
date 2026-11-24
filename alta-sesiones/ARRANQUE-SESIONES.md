@@ -55,10 +55,12 @@ Antes de hacer nada, en este orden:
    <PROYECTO>, estado en_progreso. Se cierra cuando está verificado, no cuando
    compila.
 
-Lo que no se negocia: no toco nada fuera de <APP> —lo menciono y sigo—; no mergeo
-ni pusheo a main; no reinicio servicios ni corro -u; a producción no entro; nada
-de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro un
-ticket hijo para esa sesión y le aviso por el tablero.
+Lo que no se negocia: no toco nada fuera de <APP> —lo menciono y sigo—; no
+mergeo ni pusheo a main; en TESTING instalo, actualizo (-u) y reinicio lo que
+haga falta, sin pedir permiso; en PRODUCCIÓN nada de eso y no entro: ni -u, ni
+reinicios, ni instalaciones —eso lo aprueba Ezequiel y lo aplica el host solo—;
+nada de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro
+un ticket hijo para esa sesión y le aviso por el tablero.
 ```
 
 ---
@@ -83,10 +85,12 @@ Antes de hacer nada, en este orden:
 4. Abrí el ticket del pedido: POST /api/tickets con agente tute, proyecto wms,
    estado en_progreso. Se cierra cuando está verificado, no cuando compila.
 
-Lo que no se negocia: no toco nada fuera del WMS —lo menciono y sigo—; no mergeo
-ni pusheo a main; no reinicio servicios ni corro -u; a producción no entro; nada
-de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro un
-ticket hijo para esa sesión y le aviso por el tablero.
+Lo que no se negocia: no toco nada fuera del WMS —lo menciono y sigo—; no
+mergeo ni pusheo a main; en TESTING instalo, actualizo (-u) y reinicio lo que
+haga falta, sin pedir permiso; en PRODUCCIÓN nada de eso y no entro: ni -u, ni
+reinicios, ni instalaciones —eso lo aprueba Ezequiel y lo aplica el host solo—;
+nada de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro
+un ticket hijo para esa sesión y le aviso por el tablero.
 ```
 
 ## TMS (logística — reparto y ruteo)
@@ -108,10 +112,12 @@ Antes de hacer nada, en este orden:
 4. Abrí el ticket del pedido: POST /api/tickets con agente tute, proyecto tms,
    estado en_progreso. Se cierra cuando está verificado, no cuando compila.
 
-Lo que no se negocia: no toco nada fuera del TMS —lo menciono y sigo—; no mergeo
-ni pusheo a main; no reinicio servicios ni corro -u; a producción no entro; nada
-de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro un
-ticket hijo para esa sesión y le aviso por el tablero.
+Lo que no se negocia: no toco nada fuera del TMS —lo menciono y sigo—; no
+mergeo ni pusheo a main; en TESTING instalo, actualizo (-u) y reinicio lo que
+haga falta, sin pedir permiso; en PRODUCCIÓN nada de eso y no entro: ni -u, ni
+reinicios, ni instalaciones —eso lo aprueba Ezequiel y lo aplica el host solo—;
+nada de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro
+un ticket hijo para esa sesión y le aviso por el tablero.
 ```
 
 ## Preventa web
@@ -138,9 +144,11 @@ Ojo con esta app: es de SÓLO LECTURA sobre Odoo, con una única excepción (la
 aprobación financiera de un pedido). Y hay dos instalaciones que NO leen el mismo
 Odoo: mirá /salud antes de sacar cualquier conclusión.
 
-Lo que no se negocia: no toco nada fuera de la preventa —lo menciono y sigo—; no
-mergeo ni pusheo a main; no reinicio servicios ni corro -u; a producción no
-entro; nada de secretos en el repo; y si un pedido toca otra app, no lo agarro:
+Lo que no se negocia: no toco nada fuera de la preventa —lo menciono y sigo—;
+no mergeo ni pusheo a main; en TESTING instalo, actualizo (-u) y reinicio lo
+que haga falta, sin pedir permiso; en PRODUCCIÓN nada de eso y no entro: ni -u,
+ni reinicios, ni instalaciones —eso lo aprueba Ezequiel y lo aplica el host
+solo—; nada de secretos en el repo; y si un pedido toca otra app, no lo agarro:
 abro un ticket hijo para esa sesión y le aviso por el tablero.
 ```
 
@@ -168,9 +176,11 @@ Dato de la carpeta: se llama odoo19 por historia, pero acá vive el catálogo, n
 Odoo. No la renombres: los scripts la tienen escrita.
 
 Lo que no se negocia: no toco nada fuera del catálogo —lo menciono y sigo—; no
-mergeo ni pusheo a main; no reinicio servicios ni corro -u; a producción no
-entro; nada de secretos en el repo; y si un pedido toca otra app, no lo agarro:
-abro un ticket hijo para esa sesión y le aviso por el tablero.
+mergeo ni pusheo a main; en TESTING instalo, actualizo (-u) y reinicio lo que
+haga falta, sin pedir permiso; en PRODUCCIÓN nada de eso y no entro: ni -u, ni
+reinicios, ni instalaciones —eso lo aprueba Ezequiel y lo aplica el host solo—;
+nada de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro
+un ticket hijo para esa sesión y le aviso por el tablero.
 ```
 
 ## Compras web
@@ -197,9 +207,11 @@ Dato de esta app: no tiene usuarios propios — autentica contra la base de la
 preventa, y un admin de preventa es admin acá.
 
 Lo que no se negocia: no toco nada fuera de compras —lo menciono y sigo—; no
-mergeo ni pusheo a main; no reinicio servicios ni corro -u; a producción no
-entro; nada de secretos en el repo; y si un pedido toca otra app, no lo agarro:
-abro un ticket hijo para esa sesión y le aviso por el tablero.
+mergeo ni pusheo a main; en TESTING instalo, actualizo (-u) y reinicio lo que
+haga falta, sin pedir permiso; en PRODUCCIÓN nada de eso y no entro: ni -u, ni
+reinicios, ni instalaciones —eso lo aprueba Ezequiel y lo aplica el host solo—;
+nada de secretos en el repo; y si un pedido toca otra app, no lo agarro: abro
+un ticket hijo para esa sesión y le aviso por el tablero.
 ```
 
 ## Un módulo de Odoo (repo `ettt`)
