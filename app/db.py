@@ -454,6 +454,27 @@ CREATE TABLE IF NOT EXISTS copia_base (
     terminada TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_copia_estado ON copia_base(estado, id);
+-- El respaldo de producción traído a mano. No es la copia de arriba: aquello
+-- restaura una base viva para trabajar, esto deja un .dump guardado en otra
+-- máquina. Existe porque la copia de afuera no puede depender de que alguien se
+-- acuerde de esperar al cron de las 7:10.
+CREATE TABLE IF NOT EXISTS respaldo_pedido (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    que TEXT NOT NULL DEFAULT 'odoo_prod_sin_sueldos',
+    destino TEXT NOT NULL DEFAULT 'testing',
+    -- pedido: espera que el host lo tome · trayendo · ok · fallo
+    estado TEXT NOT NULL DEFAULT 'pedido',
+    paso TEXT NOT NULL DEFAULT '',        -- en que anda, en castellano
+    bytes INTEGER NOT NULL DEFAULT 0,
+    archivo TEXT NOT NULL DEFAULT '',     -- donde quedo, en el host destino
+    bitacora TEXT NOT NULL DEFAULT '',
+    pedido TEXT NOT NULL,
+    pedido_por TEXT NOT NULL DEFAULT '',
+    tomado TEXT,
+    tomado_por TEXT NOT NULL DEFAULT '',
+    terminado TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_respaldo_pedido ON respaldo_pedido(estado, id);
 CREATE TABLE IF NOT EXISTS clave_api (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     etiqueta TEXT NOT NULL,              -- de quien es, en palabras

@@ -104,8 +104,13 @@ CLAVES_OK = {o["clave"] for o in REINICIABLES}
 #   SONDA_RESPALDOS_ESTADO   ruta al estado.json que escribe sebidev-respaldo
 #                            (el respaldo nocturno que corre como root).
 #   SONDA_RESPALDOS_VIGILAR  archivos sueltos a vigilar, para hosts sin respaldo
-#                            propio: "Etiqueta:glob:horas_max,..." Ej:
+#                            propio: "Etiqueta:glob:horas_max[:fuera],..." Ej:
 #                            "Copias de la v15:/home/x/v15/*.zip:900"
+#                            El ":fuera" del final marca que ese archivo es el
+#                            respaldo de OTRA máquina guardado acá. Sin eso, una
+#                            copia que sí está fuera de su disco figura como si
+#                            estuviera en el mismo, y el panel avisa que no hay
+#                            ninguna cuando en realidad la hay.
 # La sonda nunca LEE el contenido de un respaldo: solo fechas y tamanos.
 RESPALDOS_ESTADO = os.environ.get("SONDA_RESPALDOS_ESTADO") or ""
 _cache_respaldos = {"mtime": None, "datos": None}
@@ -120,6 +125,14 @@ def _parsear_vigilados(txt):
         # etiqueta = hasta el PRIMER ':', horas = despues del ULTIMO: la ruta del
         # medio puede tener ':' (en Windows, la letra de unidad)
         etiqueta, resto = parte.split(":", 1)
+        # el ":fuera" opcional se saca antes, para que el rsplit de las horas
+        # siga viendo lo mismo de siempre
+        fuera = False
+        if resto.rsplit(":", 1)[-1].strip().lower() in ("fuera", "afuera"):
+            resto = resto.rsplit(":", 1)[0]
+            fuera = True
+        if ":" not in resto:
+            continue
         patron, horas = resto.rsplit(":", 1)
         try:
             horas = max(1, int(horas))
@@ -127,7 +140,7 @@ def _parsear_vigilados(txt):
             continue
         clave = "vig_" + "".join(ch if ch.isalnum() else "_" for ch in etiqueta.lower())[:40]
         out.append({"clave": clave, "etiqueta": etiqueta.strip()[:60],
-                    "patron": patron.strip(), "horas": horas})
+                    "patron": patron.strip(), "horas": horas, "fuera": fuera})
     return out
 
 
@@ -171,7 +184,7 @@ def respaldos():
                 "ultimo_ok": _utc(archivos[0][0]) if archivos else None,
                 "tamano": archivos[0][1] if archivos else None,
                 "tamano_previo": archivos[1][1] if len(archivos) > 1 else None,
-                "copias": len(archivos), "fuera_de_maquina": False,
+                "copias": len(archivos), "fuera_de_maquina": bool(v.get("fuera")),
             })
     return datos
 

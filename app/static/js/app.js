@@ -2602,6 +2602,67 @@
     });
   }
 
+  // --- el respaldo de producción traído a mano: no restaura nada, deja el .dump
+  function fichaRespaldo(p) {
+    const corriendo = p && (p.estado === "pedido" || p.estado === "trayendo");
+    const clase = !p ? "" : p.estado === "ok" ? "ok" : p.estado === "fallo" ? "mal" : "corriendo";
+    let pie = "";
+    if (corriendo) {
+      // el paso ya está en el chip de la cabecera: acá sólo lo que no se repite
+      pie = `<div class="copia-pie">${p.bytes ? `<b>${fmtBytes(p.bytes)}</b>` : ""}
+        <span class="dato">lo pidió ${esc(p.pedido_por)} · ${esc(hace(p.pedido))}</span></div>`;
+    } else if (p) {
+      pie = `<div class="copia-pie">
+        <b class="${p.estado === "ok" ? "mas" : "menos"}">${p.estado === "ok" ? "✅ traído" : "🔥 falló"}</b>
+        ${p.bytes ? `<b>${fmtBytes(p.bytes)}</b>` : ""}
+        ${p.archivo ? `<code>${esc(p.archivo)}</code>` : ""}
+        <span class="dato">lo pidió ${esc(p.pedido_por)} · ${esc(hace(p.terminado || p.pedido))}</span></div>`;
+    }
+    return `<div class="tarjeta copia-prod ${clase} anim">
+      <div class="copia-cab">
+        <h3>📥 Traer el respaldo de producción</h3>
+        ${corriendo ? `<span class="copia-chip">${esc(p.paso || "…")}</span>`
+          : `<button class="boton" id="traer-respaldo">Traer ahora</button>`}
+      </div>
+      <p class="dato">Deja el <code>.dump</code> de <code>odoo_prod</code> <b>sin la
+      liquidación de sueldos</b> guardado en testing, en otra máquina y otro lugar
+      físico. No restaura ni toca ninguna base. Se hace solo todos los días a las
+      7:10; el botón es para no esperarlo.</p>
+      ${pie}
+      ${p && p.bitacora ? `<details class="copia-bitacora"${corriendo ? " open" : ""}>
+        <summary>qué fue haciendo</summary><pre class="dif">${esc(p.bitacora)}</pre></details>` : ""}
+    </div>`;
+  }
+
+  function escucharRespaldo() {
+    const b = $("#traer-respaldo");
+    if (!b) return;
+    b.addEventListener("click", () => {
+      const m = abrirModal(`
+        <h2>📥 Traer el respaldo de producción</h2>
+        <p style="color:var(--tinta-2)">Producción genera un <code>.dump</code> nuevo
+        <b>con las tablas de sueldos vacías</b> y viaja a testing, a
+        <code>/home/sebigus-sv/respaldos-prod/</code>. Pesa medio giga y tarda unos
+        minutos. Se guardan las <b>7</b> copias más nuevas.</p>
+        <p style="color:var(--tinta-3); font-size:13px">No restaura nada ni toca
+        <code>odoo_test</code> ni <code>odoo_copia</code>: es un archivo guardado.
+        Tampoco se descarga a tu computadora.</p>
+        <div class="acciones">
+          <button class="boton" id="cancelar">Cancelar</button>
+          <button class="boton primario" id="confirmar">Traer ahora</button>
+        </div>`);
+      $("#cancelar", m).addEventListener("click", cerrarModal);
+      $("#confirmar", m).addEventListener("click", (ev) => unaVez(ev.currentTarget, async () => {
+        try {
+          await api("/api/respaldos/pedidos", { method: "POST", json: {} });
+          cerrarModal();
+          aviso("Pedido. Testing lo toma en menos de un minuto.", "ok");
+          vistaRespaldos(true);
+        } catch (e) { aviso(e.message, "error"); }
+      }));
+    });
+  }
+
   async function vistaRespaldos(silencioso) {
     if (!silencioso) {
       cabecera("");
@@ -2620,13 +2681,15 @@
     const globo = $("#globo-respaldos");
     if (globo) { globo.hidden = !r.problemas; globo.textContent = r.problemas || ""; }
     if (!d.hosts.length) {
-      $("#vista").innerHTML = fichaCopia(copia) + `<div class="vacio anim">
+      $("#vista").innerHTML = fichaCopia(copia) + fichaRespaldo(d.pedido_respaldo) +
+        `<div class="vacio anim">
         <span class="emoji">🛟</span> Ningún host publica respaldos todavía.</div>`;
       escucharCopia();
+      escucharRespaldo();
       return;
     }
     const tieneAzure = d.hosts.some((h) => h.info && h.info.azure_ultimo);
-    $("#vista").innerHTML = fichaCopia(copia) + `
+    $("#vista").innerHTML = fichaCopia(copia) + fichaRespaldo(d.pedido_respaldo) + `
       <div class="resp-resumen anim">
         <div class="resp-cifra"><b>${r.items}</b><span>respaldos</span></div>
         <div class="resp-cifra ok"><b>${r.ok}</b><span>al día</span></div>
@@ -2640,6 +2703,7 @@
       </div>
       ${d.hosts.map(bloqueHostRespaldos).join("")}`;
     escucharCopia();
+    escucharRespaldo();
   }
 
   function tarjetaHost(h) {

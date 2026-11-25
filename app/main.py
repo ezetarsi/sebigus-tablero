@@ -2899,7 +2899,9 @@ async def listar_respaldos(request: Request):
                 hh["azure_edad_seg"] = segundos_entre(hh["azure_ultimo"], ahora_ts)
             hosts.append({"host": h, "etiqueta": etiquetas.get(h, (h, 0))[0],
                           "items": items, "info": hh})
-        return {"hosts": hosts, "resumen": resumen, "ahora": ahora_ts}
+        ult = con.execute("SELECT * FROM respaldo_pedido ORDER BY id DESC LIMIT 1").fetchone()
+        return {"hosts": hosts, "resumen": resumen, "ahora": ahora_ts,
+                "pedido_respaldo": dict(ult) if ult else None}
     finally:
         con.close()
 
@@ -3707,6 +3709,142 @@ async def resultado_copia(cid: int, request: Request):
         notificar(con, "aviso" if ok else "error",
                   ("✅ Copia de producción lista" if ok else
                    "\U0001f525 La copia de producción falló"),
+                  linea[:300], "#/respaldos", "normal" if ok else "alta")
+        con.commit()
+        avisar_cambio("copias")
+        return {"ok": True}
+    finally:
+        con.close()
+
+
+# --------------------------------------------------- el respaldo traído a mano
+# La copia de arriba restaura una base viva para trabajar. Esto es otra cosa: se
+# trae el .dump de producción (sin sueldos) y queda guardado en otra máquina. Es
+# la única copia de la v19 que no vive en el mismo disco que los datos, así que
+# tiene que poder pedirse sin esperar al cron de las 7:10.
+RESPALDO_VENCE_MIN = 60      # medio giga por la red interna tarda minutos, no horas
+
+
+def _respaldo_vivo(con):
+    return con.execute(
+        "SELECT * FROM respaldo_pedido WHERE estado IN ('pedido','trayendo') "
+        "AND (tomado IS NULL OR tomado > ?) ORDER BY id DESC LIMIT 1",
+        (db.hace(minutes=RESPALDO_VENCE_MIN),)).fetchone()
+
+
+@app.get("/api/respaldos/pedidos")
+async def listar_pedidos_respaldo(request: Request):
+    """Lo lee el worker de testing una vez por minuto, y el front si lo necesita."""
+    con = db.conectar()
+    try:
+        auth.requerir_acceso(con, request)
+        vivo = _respaldo_vivo(con)
+        return {"pedidos": [dict(f) for f in con.execute(
+            "SELECT * FROM respaldo_pedido ORDER BY id DESC LIMIT 10").fetchall()],
+            "hay_uno_corriendo": bool(vivo), "corriendo_id": vivo["id"] if vivo else None}
+    finally:
+        con.close()
+
+
+@app.post("/api/respaldos/pedidos")
+async def pedir_respaldo(request: Request):
+    """El botón. Mismo permiso que «Copiar de nuevo»: esto sólo lee producción y
+    escribe un archivo en testing."""
+    con = db.conectar()
+    try:
+        u = auth.requerir_usuario(con, request)
+        _mismo_origen(request)
+        vivo = _respaldo_vivo(con)
+        if vivo:
+            raise HTTPException(409, "Ya hay un respaldo en curso (el " + str(vivo["id"]) +
+                                     "): esperá a que termine")
+        cur = con.execute(
+            "INSERT INTO respaldo_pedido (pedido, pedido_por, paso) VALUES (?,?,?)",
+            (db.ahora(), _quien(u), "esperando que testing lo tome"))
+        con.commit()
+        notificar(con, "aviso", "\U0001f4e5 Respaldo de producción pedido",
+                  _quien(u) + " pidió traer el respaldo de producción a testing.",
+                  "#/respaldos", "normal")
+        con.commit()
+        avisar_cambio("copias")
+        return {"ok": True, "id": cur.lastrowid}
+    finally:
+        con.close()
+
+
+@app.post("/api/respaldos/pedidos/{rid}/tomar")
+async def tomar_respaldo(rid: int, request: Request):
+    """Lo toma el worker de testing. UPDATE condicional, como las copias."""
+    con = db.conectar()
+    try:
+        if not auth.api_key_valida(con, request):
+            raise HTTPException(401, "Falta la clave API")
+        d = await request.json()
+        host = str(d.get("host") or "").strip()[:80]
+        if not host:
+            raise HTTPException(400, "Falta 'host'")
+        cur = con.execute(
+            "UPDATE respaldo_pedido SET estado = 'trayendo', tomado = ?, tomado_por = ?, "
+            "paso = 'arrancando' WHERE id = ? AND (estado = 'pedido' OR "
+            "(estado = 'trayendo' AND (tomado IS NULL OR tomado <= ?)))",
+            (db.ahora(), host, rid, db.hace(minutes=RESPALDO_VENCE_MIN)))
+        con.commit()
+        if not cur.rowcount:
+            raise HTTPException(409, "Ese pedido no está disponible")
+        avisar_cambio("copias")
+        return dict(con.execute("SELECT * FROM respaldo_pedido WHERE id = ?", (rid,)).fetchone())
+    finally:
+        con.close()
+
+
+@app.post("/api/respaldos/pedidos/{rid}/progreso")
+async def progreso_respaldo(rid: int, request: Request):
+    """Sin esto, un botón que tarda cinco minutos no se distingue de uno roto."""
+    con = db.conectar()
+    try:
+        if not auth.api_key_valida(con, request):
+            raise HTTPException(401, "Falta la clave API")
+        d = await request.json()
+        f = con.execute("SELECT * FROM respaldo_pedido WHERE id = ?", (rid,)).fetchone()
+        if not f:
+            raise HTTPException(404, "No existe ese pedido")
+        linea = str(d.get("detalle") or "")
+        bit = ((f["bitacora"] + "\n") if f["bitacora"] else "") + linea if linea else f["bitacora"]
+        con.execute(
+            "UPDATE respaldo_pedido SET paso = ?, bytes = ?, bitacora = ? WHERE id = ?",
+            (str(d.get("paso") or f["paso"])[:120], _num(d.get("bytes")) or f["bytes"],
+             bit[-20000:], rid))
+        con.commit()
+        avisar_cambio("copias")
+        return {"ok": True}
+    finally:
+        con.close()
+
+
+@app.post("/api/respaldos/pedidos/{rid}/resultado")
+async def resultado_respaldo(rid: int, request: Request):
+    con = db.conectar()
+    try:
+        if not auth.api_key_valida(con, request):
+            raise HTTPException(401, "Falta la clave API")
+        d = await request.json()
+        f = con.execute("SELECT * FROM respaldo_pedido WHERE id = ?", (rid,)).fetchone()
+        if not f:
+            raise HTTPException(404, "No existe ese pedido")
+        ok = bool(d.get("ok"))
+        linea = str(d.get("detalle") or "")
+        bit = ((f["bitacora"] + "\n") if f["bitacora"] else "") + linea
+        con.execute(
+            "UPDATE respaldo_pedido SET estado = ?, terminado = ?, archivo = ?, "
+            "bytes = ?, paso = ?, bitacora = ? WHERE id = ?",
+            ("ok" if ok else "fallo", db.ahora(),
+             str(d.get("archivo") or f["archivo"])[:300],
+             _num(d.get("bytes")) or f["bytes"],
+             "listo" if ok else "falló", bit[-20000:], rid))
+        con.commit()
+        notificar(con, "aviso" if ok else "error",
+                  ("✅ Respaldo de producción traído" if ok else
+                   "\U0001f525 No se pudo traer el respaldo de producción"),
                   linea[:300], "#/respaldos", "normal" if ok else "alta")
         con.commit()
         avisar_cambio("copias")
