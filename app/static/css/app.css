@@ -1571,6 +1571,11 @@ pre.instrucciones {
   font-size: 12.5px; white-space: pre-wrap; overflow-x: auto;
 }
 .chat-texto a, .chat-eleccion a { color: #53bdeb; }
+.chat-mencion {
+  color: #53bdeb; font-weight: 600; background: rgba(83, 189, 235, 0.12);
+  padding: 0 4px; border-radius: 4px;
+}
+.chat-burbuja.me-nombra { box-shadow: inset 3px 0 0 #53bdeb, 0 1px 1px rgba(0, 0, 0, 0.3); }
 .chat-meta {
   display: flex; justify-content: flex-end; align-items: center; gap: 4px;
   font-size: 11px; color: rgba(255, 255, 255, 0.5); margin-top: 2px; white-space: nowrap;

@@ -17,10 +17,15 @@ la clave del tablero va en SEBIDEV_CLAVE o en el archivo ~/.sebidev-clave.
     python chat.py decir 3 "Listo, en main"   # (o el texto por stdin con "-")
     python chat.py decidir 3 "¿Qué base?" "Propia (Recomendado)" "odoo_test"
     python chat.py esperar                    # se queda escuchando; vuelve cuando te escriben
+    python chat.py esperar --solo-menciones   # vuelve sólo si te nombran (@tu-nombre)
     python chat.py nueva "📦 WMS en testing"
 
 `esperar` es el vigía: corrélo en segundo plano y te despierta sólo cuando
 alguien escribe en una sala tuya. Sin mensajes no gasta nada.
+
+Menciones: @wms, @wms(Tute) si hay dos con el mismo nombre, @todos. Si sos la
+contraparte de una sala, escuchá todo; si te llaman sólo para lo tuyo, usá
+--solo-menciones. La elección de una decisión tuya te despierta igual.
 
 En Windows usá `python`; en Linux, `python3`.
 """
@@ -204,19 +209,23 @@ def cmd_esperar(args):
     horas = 8.0
     if "--horas" in args:
         horas = float(args[args.index("--horas") + 1])
+    solo = "--solo-menciones" in args
     est = leer_estado()
     desde = int(est.get("visto_hasta") or 0)
     limite = time.time() + horas * 3600
     while time.time() < limite:
-        d = pedir("/api/chat/esperar?desde=%d&timeout=45" % desde, timeout=60)
+        d = pedir("/api/chat/esperar?desde=%d&timeout=45%s" % (desde, "&solo_menciones=1" if solo else ""),
+                  timeout=60)
         if d.get("mensajes"):
             est = leer_estado()
             est["visto_hasta"] = d["ultimo_id"]
             guardar_estado(est)
-            print("💬 Mensajes nuevos en el chat:\n")
+            print("💬 %s en el chat:\n" % ("Te mencionaron" if solo else "Mensajes nuevos"))
             for m in d["mensajes"]:
-                print("[sala #%d %s] %s\n" % (m["sala_id"], m["sala"], linea(m)))
-            print("→ Leé la sala con `leer <sala>` antes de contestar (eso marca leído).")
+                marca = "  ← TE MENCIONA" if m.get("me_menciona") and not solo else ""
+                print("[sala #%d %s]%s %s\n" % (m["sala_id"], m["sala"], marca, linea(m)))
+            print("→ Leé la sala con `leer <sala>` antes de contestar (eso marca leído).\n"
+                  "→ Contestá sólo lo de tu terreno; si es de otra sesión, mencionala.")
             return
         desde = int(d.get("ultimo_id") or desde)
         if not est.get("visto_hasta") or desde > int(est.get("visto_hasta") or 0):

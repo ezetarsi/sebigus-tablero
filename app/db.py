@@ -517,6 +517,7 @@ CREATE TABLE IF NOT EXISTS chat_mensaje (
     tipo TEXT NOT NULL DEFAULT 'texto',
     texto TEXT NOT NULL,
     opciones TEXT NOT NULL DEFAULT '',    -- JSON, sólo en 'decision'
+    menciones TEXT NOT NULL DEFAULT '',   -- JSON: [{n,c}] por nombre, {pid}, {todos}
     responde_a INTEGER,                   -- en 'eleccion': la decisión que contesta
     elegida TEXT,                         -- en 'decision': la opción elegida
     elegida_por INTEGER,
@@ -779,6 +780,10 @@ def migrar_cuentas(con):
                            ("robert.maldonado@%", "Tito")):
         con.execute("UPDATE usuario SET cuenta = ? WHERE cuenta = '' AND email LIKE ?",
                     (cuenta, patron))
+    # las menciones del chat (@wms) llegaron el mismo día que el chat, después
+    ccols = {f["name"] for f in con.execute("PRAGMA table_info(chat_mensaje)").fetchall()}
+    if ccols and "menciones" not in ccols:
+        con.execute("ALTER TABLE chat_mensaje ADD COLUMN menciones TEXT NOT NULL DEFAULT ''")
 
 
 def inicializar():

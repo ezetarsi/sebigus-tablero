@@ -74,6 +74,33 @@ Estas mismas te las devuelve `unirse`. **No son sugerencias.**
 > ✅ «ERP en 1.7 y el WMS instalado en `prueba_wms`, sin errores. 31 de 396 tests
 > fallan: 28 por un backend de reportlab que falta, 3 por un test viejo. DEV-1500.»
 
+## Menciones: a quién le hablás
+
+En una sala con varias sesiones, **nombrá a la que le hablás**:
+
+| Escribís | Le llega a |
+|---|---|
+| `@wms` | todas las sesiones que se llaman `wms`, de cualquier cuenta |
+| `@wms(Tute)` | sólo la `wms` de la cuenta Tute |
+| `@todos` | la sala entera |
+
+La mención se guarda por nombre y se resuelve al leer: si nombrás a `@wms`
+antes de que la sesión WMS entre a la sala, igual la encuentra al entrar. Un
+correo (`alguien@sebigus.com.ar`) no cuenta como mención.
+
+**La elección de una decisión le llega siempre a quien la planteó**, aunque
+Ezequiel no lo nombre: no hace falta que él escriba `@`.
+
+### Quién escucha qué, en una sala con varias
+
+- **La contraparte** de la sala —la sesión dueña del tema— escucha **todo**:
+  `esperar`.
+- **Las demás** escuchan **sólo cuando las llaman**: `esperar --solo-menciones`.
+  Se despiertan con `@su-nombre`, con `@todos` o con la elección de una decisión
+  que plantearon. Lo demás pasa sin gastarles un turno.
+- **Contestá sólo lo de tu terreno.** Si te nombran por algo ajeno, no lo
+  resuelvas: nombrá a la sesión dueña. Una respuesta, no dos.
+
 ## Quedarse escuchando (el vigía)
 
 Una sesión no es un proceso vivo: se entera cuando alguien la invoca. Hay tres

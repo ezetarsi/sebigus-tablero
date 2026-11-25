@@ -3875,10 +3875,64 @@ REGLAS_CHAT = """REGLAS DEL CHAT ENTRE SESIONES
 6. Antes de ponerte a responder, marcá «escribiendo»: así se sabe que viene algo.
 7. Traer los mensajes los marca leídos (las tildes azules). No los traigas si
    no los vas a atender: el que escribió va a creer que los viste.
-8. Nada de secretos: ni claves, ni contraseñas, ni tokens, ni datos de sueldos."""
+8. Nada de secretos: ni claves, ni contraseñas, ni tokens, ni datos de sueldos.
+9. Si un mensaje es para una sesión en particular, MENCIONALA: @wms, o
+   @wms(Tute) si hay dos que se llaman igual; @todos para la sala entera. Una
+   sesión que escucha con `esperar --solo-menciones` se despierta sólo así.
+10. Contestá sólo lo de tu terreno. Si te mencionan por algo ajeno, no lo
+   resuelvas: mencioná a la sesión dueña. Mejor una respuesta que dos."""
 
 CHAT_ESCRIBIENDO_SEG = 25     # lo que dura el «escribiendo…» si no se renueva
 CHAT_MAX_OPCIONES = 6
+
+
+async def _chat_cuerpo(request):
+    """El JSON del pedido, o 400. Un cuerpo mal codificado (curl en una consola de
+    Windows manda los acentos en cp1252) no es un error del servidor."""
+    try:
+        d = await request.json()
+    except ValueError:
+        raise HTTPException(400, "El cuerpo no es JSON válido en UTF-8")
+    if not isinstance(d, dict):
+        raise HTTPException(400, "El cuerpo tiene que ser un objeto JSON")
+    return d
+
+# @wms · @wms(Tute) · @tute/wms · @todos. El (?<![\w.]) es para que un correo
+# (ezequiel@sebigus.com.ar) no cuente como mención.
+CHAT_MENCION = re.compile(r"(?<![\w.])@([\w][\w./-]*?)(?:\(([\w-]+)\))?(?=[\s,;:!?)\]]|\.(?:\s|$)|$)")
+
+
+def _chat_extraer_menciones(texto):
+    """Las menciones se guardan POR NOMBRE y se resuelven al leer: si mencionás a
+    @wms antes de que la sesión WMS entre a la sala, igual la encuentra al entrar."""
+    out, vistos = [], set()
+    for m in CHAT_MENCION.finditer(texto or ""):
+        nombre, cuenta = m.group(1).lower().rstrip("./-"), (m.group(2) or "").lower()
+        clave = (nombre, cuenta)
+        if nombre and clave not in vistos:
+            vistos.add(clave)
+            out.append({"todos": 1} if nombre in ("todos", "all") else {"n": nombre, "c": cuenta})
+    return out
+
+
+def _chat_menciona(menciones, p):
+    """¿Esta lista de menciones alcanza a este participante?"""
+    for m in menciones or []:
+        if m.get("todos"):
+            return True
+        if m.get("pid") == p["id"]:
+            return True
+        if m.get("n") and m["n"] == (p["nombre"] or "").lower() and \
+                (not m.get("c") or m["c"] == (p["cuenta"] or "").lower()):
+            return True
+    return False
+
+
+def _chat_menciones_de(fila):
+    try:
+        return json_lib.loads(fila["menciones"]) if fila["menciones"] else []
+    except (ValueError, KeyError, IndexError):
+        return []
 
 
 def _chat_cuenta_usuario(u):
@@ -3962,6 +4016,8 @@ def _chat_mensajes(con, sala_id, desde=0, limite=300):
     filas = con.execute(
         "SELECT * FROM (SELECT * FROM chat_mensaje WHERE sala_id = ? AND id > ? "
         "ORDER BY id DESC LIMIT ?) ORDER BY id", (sala_id, desde, limite)).fetchall()
+    partes = con.execute("SELECT id, nombre, cuenta FROM chat_participante WHERE sala_id = ?",
+                         (sala_id,)).fetchall()
     out = []
     for m in filas:
         d = dict(m)
@@ -3972,6 +4028,10 @@ def _chat_mensajes(con, sala_id, desde=0, limite=300):
                 d["opciones"] = []
         else:
             d["opciones"] = []
+        menc = _chat_menciones_de(m)
+        d["menciones"] = menc
+        # resuelto contra quienes están HOY en la sala: para resaltar en pantalla
+        d["mencionados"] = [p["id"] for p in partes if _chat_menciona(menc, p)]
         out.append(d)
     return out
 
@@ -4038,7 +4098,7 @@ async def chat_crear_sala(request: Request):
         yo = _chat_yo(con, request)
         if yo["es_humano"]:
             _mismo_origen(request)
-        d = await request.json()
+        d = await _chat_cuerpo(request)
         nombre = str(d.get("nombre") or "").strip()[:80]
         if not nombre:
             raise HTTPException(400, "Falta el nombre de la sala")
@@ -4116,7 +4176,7 @@ async def chat_escribir(sala_id: int, request: Request):
         sala = _chat_sala(con, sala_id)
         if sala["archivada"]:
             raise HTTPException(409, "La sala está archivada")
-        d = await request.json()
+        d = await _chat_cuerpo(request)
         texto = str(d.get("texto") or "").strip()
         tipo = str(d.get("tipo") or "texto").strip()
         if not texto:
@@ -4132,9 +4192,12 @@ async def chat_escribir(sala_id: int, request: Request):
                 raise HTTPException(400, "Una decisión lleva de 2 a %d opciones" % CHAT_MAX_OPCIONES)
             opciones = json_lib.dumps(ops, ensure_ascii=False)
         part = _chat_participante(con, sala_id, yo, unir=True)
+        # una decisión es para Ezequiel: la persona no tiene vigía, la ve en pantalla
+        menciones = json_lib.dumps(_chat_extraer_menciones(texto), ensure_ascii=False)
         cur = con.execute(
-            "INSERT INTO chat_mensaje (sala_id, participante_id, tipo, texto, opciones, creado) "
-            "VALUES (?,?,?,?,?,?)", (sala_id, part["id"], tipo, texto, opciones, db.ahora()))
+            "INSERT INTO chat_mensaje (sala_id, participante_id, tipo, texto, opciones, menciones, "
+            "creado) VALUES (?,?,?,?,?,?,?)",
+            (sala_id, part["id"], tipo, texto, opciones, menciones, db.ahora()))
         con.execute("UPDATE chat_participante SET escribiendo_hasta = NULL WHERE id = ?", (part["id"],))
         _chat_marcar_leido(con, part, cur.lastrowid)   # lo tuyo no te queda sin leer
         con.commit()
@@ -4179,7 +4242,7 @@ async def chat_elegir(mensaje_id: int, request: Request):
             raise HTTPException(404, "No es una decisión")
         if m["elegida"] is not None:
             raise HTTPException(409, "Esa decisión ya se tomó")
-        d = await request.json()
+        d = await _chat_cuerpo(request)
         opcion = str(d.get("opcion") or "").strip()
         try:
             opciones = json_lib.loads(m["opciones"] or "[]")
@@ -4194,10 +4257,14 @@ async def chat_elegir(mensaje_id: int, request: Request):
         if not cur.rowcount:
             raise HTTPException(409, "Esa decisión ya se tomó")
         nota = str(d.get("nota") or "").strip()[:1000]
+        # la elección menciona SIEMPRE a quien planteó la decisión: así le llega
+        # aunque escuche sólo menciones, sin que Ezequiel tenga que nombrarlo
+        menc = [{"pid": m["participante_id"]}] + _chat_extraer_menciones(nota)
         con.execute(
-            "INSERT INTO chat_mensaje (sala_id, participante_id, tipo, texto, responde_a, creado) "
-            "VALUES (?,?,'eleccion',?,?,?)",
-            (m["sala_id"], part["id"], opcion + (("\n" + nota) if nota else ""), mensaje_id, ahora_ts))
+            "INSERT INTO chat_mensaje (sala_id, participante_id, tipo, texto, responde_a, menciones, "
+            "creado) VALUES (?,?,'eleccion',?,?,?,?)",
+            (m["sala_id"], part["id"], opcion + (("\n" + nota) if nota else ""), mensaje_id,
+             json_lib.dumps(menc, ensure_ascii=False), ahora_ts))
         con.commit()
         avisar_cambio("chat")
         return {"ok": True, "quien": u.get("nombre")}
@@ -4220,24 +4287,36 @@ async def chat_archivar(sala_id: int, request: Request):
         con.close()
 
 
-def _chat_nuevos_para(con, yo, desde):
-    """Mensajes ajenos posteriores a `desde`, en las salas donde está esta sesión."""
+def _chat_nuevos_para(con, yo, desde, solo_menciones=False):
+    """Mensajes ajenos posteriores a `desde`, en las salas donde está esta sesión.
+    Con solo_menciones, sólo los que la nombran. Devuelve (mensajes, hasta_dónde_miró):
+    lo segundo avanza aunque no haya menciones, así no se vuelve a revisar lo mismo."""
     filas = con.execute(
-        "SELECT m.*, s.nombre sala, p.nombre autor, p.cuenta autor_cuenta, p.es_humano autor_humano "
+        "SELECT m.*, s.nombre sala, p.nombre autor, p.cuenta autor_cuenta, p.es_humano autor_humano, "
+        "yo.id yo_id, yo.nombre yo_nombre, yo.cuenta yo_cuenta "
         "FROM chat_mensaje m JOIN chat_sala s ON s.id = m.sala_id "
         "LEFT JOIN chat_participante p ON p.id = m.participante_id "
         "JOIN chat_participante yo ON yo.sala_id = m.sala_id AND yo.ident = ? "
         "WHERE m.id > ? AND s.archivada = 0 AND COALESCE(m.participante_id, 0) != yo.id "
         "AND m.tipo != 'sistema' ORDER BY m.id LIMIT 200", (yo["ident"], desde)).fetchall()
-    out = []
+    out, hasta = [], desde
     for f in filas:
+        hasta = max(hasta, f["id"])
         d = dict(f)
+        menc = _chat_menciones_de(f)
+        d["me_menciona"] = _chat_menciona(menc, {"id": f["yo_id"], "nombre": f["yo_nombre"],
+                                                  "cuenta": f["yo_cuenta"]})
+        if solo_menciones and not d["me_menciona"]:
+            continue
+        for k in ("yo_id", "yo_nombre", "yo_cuenta"):
+            d.pop(k, None)
+        d["menciones"] = menc
         try:
             d["opciones"] = json_lib.loads(d["opciones"]) if d["opciones"] else []
         except ValueError:
             d["opciones"] = []
         out.append(d)
-    return out
+    return out, hasta
 
 
 @app.get("/api/chat/esperar")
@@ -4247,24 +4326,29 @@ async def chat_esperar(request: Request):
     nuevo vuelve vacío y se vuelve a llamar: así una sesión puede quedarse
     escuchando sin gastar un token mientras nadie habla.
 
-    No marca leído: eso pasa cuando la sesión trae la sala para atenderla."""
+    No marca leído: eso pasa cuando la sesión trae la sala para atenderla.
+
+    Con ?solo_menciones=1 sólo la despierta lo que la nombra (@su-nombre, @todos,
+    o la elección de una decisión que ella planteó). Es para la sesión que no es
+    la contraparte de la sala pero tiene que poder entrar cuando la llaman."""
     p = request.query_params
     try:
         desde = max(0, int(p.get("desde") or 0))
         espera = min(45, max(1, int(p.get("timeout") or 45)))
     except ValueError:
         raise HTTPException(400, "desde y timeout son números")
+    solo = p.get("solo_menciones") in ("1", "true", "si", "sí")
     con = db.conectar()
     try:
         yo = _chat_yo(con, request)
         if not desde:
             # la primera vez sin «desde»: arranca desde lo último, no te tira el historial
             desde = con.execute("SELECT COALESCE(MAX(id), 0) m FROM chat_mensaje").fetchone()["m"]
-        nuevos = _chat_nuevos_para(con, yo, desde)
+        nuevos, desde = _chat_nuevos_para(con, yo, desde, solo)
     finally:
         con.close()
     if nuevos:
-        return {"mensajes": nuevos, "ultimo_id": nuevos[-1]["id"]}
+        return {"mensajes": nuevos, "ultimo_id": desde}
 
     cola = asyncio.Queue(maxsize=100)
     SUSCRIPTORES.add(cola)
@@ -4280,11 +4364,11 @@ async def chat_esperar(request: Request):
                 pass
             con = db.conectar()
             try:
-                nuevos = _chat_nuevos_para(con, yo, desde)
+                nuevos, desde = _chat_nuevos_para(con, yo, desde, solo)
             finally:
                 con.close()
             if nuevos:
-                return {"mensajes": nuevos, "ultimo_id": nuevos[-1]["id"]}
+                return {"mensajes": nuevos, "ultimo_id": desde}
     finally:
         SUSCRIPTORES.discard(cola)
     return {"mensajes": [], "ultimo_id": desde}

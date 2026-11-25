@@ -1701,6 +1701,9 @@
       .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
       .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
       .replace(/\b((?:DEV|ERR)-\d+)\b/g, '<a href="#/ticket/$1">$1</a>')
+      // @wms · @wms(Tute) · @todos; un correo no cuenta (antes del @ no puede haber letra)
+      .replace(/(^|[^\p{L}\p{N}_.@\/])@([\p{L}\p{N}_][\p{L}\p{N}_.\/-]*?)(\([\p{L}\p{N}_-]+\))?(?=[\s,;:!?)\]]|\.(?:\s|$)|$)/gmu,
+               '$1<span class="chat-mencion">@$2$3</span>')
       .replace(/\n/g, "<br>");
     return h.replace(/\u0000(\d+)\u0000/g, (m, i) => bloques[+i]);
   }
@@ -1748,8 +1751,10 @@
       cuerpo = `<div class="chat-eleccion">🗳️ Eligió: <b>${textoChat(op)}</b>` +
         `${nota.length ? `<div class="chat-texto">${textoChat(nota.join("\n"))}</div>` : ""}</div>`;
     } else cuerpo = `<div class="chat-texto">${textoChat(m.texto)}</div>`;
+    const meNombra = !mia && (m.mencionados || []).includes(chat.yoId);
     return `<div class="chat-fila ${mia ? "mia" : ""} ${seguida ? "seguida" : ""}" data-id="${m.id}">
-      <div class="chat-burbuja ${m.tipo}" ${autor && !mia ? `style="--cuenta:${colorCuenta(autor.cuenta)}"` : ""}>
+      <div class="chat-burbuja ${m.tipo} ${meNombra ? "me-nombra" : ""}"
+        ${meNombra ? 'title="Te nombra"' : ""} ${autor && !mia ? `style="--cuenta:${colorCuenta(autor.cuenta)}"` : ""}>
         ${seguida || mia ? "" : quienChat(autor)}
         ${cuerpo}
         <div class="chat-meta">${esc(horaCorta(m.creado))} ${tildesChat(m)}</div>
