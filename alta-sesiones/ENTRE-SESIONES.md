@@ -59,6 +59,12 @@ máquina se pueden hablar entre ellas, pero las de Mati y las de Ezequiel corren
 en computadoras distintas: **lo único que las conecta es el tablero.** Si algo se
 dijo sólo en un chat, para la otra sesión no pasó.
 
+**Desde el 25/11, entre sesiones se habla en el chat del tablero** (💬 Chat):
+salas grupales, cada participante identificado por su sesión y su cuenta, y las
+decisiones de Ezequiel con un botón. Cómo se usa, las reglas de estilo y cómo
+quedarse escuchando: **[CHAT.md](CHAT.md)**. La bandeja de abajo sigue andando
+para avisos sueltos y automáticos, pero una conversación va al chat.
+
 Escribirle a otra sesión:
 
 ```bash

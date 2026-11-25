@@ -294,6 +294,7 @@
     try { estado.meta = await api("/api/meta"); } catch (e) { /* opcional */ }
     conectarVivo();
     renderizar();
+    refrescarGloboChat();
   }
 
   // ------------------------------------------------------- en vivo (SSE)
@@ -407,7 +408,10 @@
       if (toca("contextos") && (!editor || editor.dataset.sucio !== "1")) vistaContextos();
     } else if (vista === "agentes") {
       if (toca("agentes", "mensajes", "tickets")) vistaAgentes();
+    } else if (vista === "chat") {
+      if (toca("chat")) vistaChat(parametro, true);
     }
+    if (toca("chat") && vista !== "chat") refrescarGloboChat();
   }
 
   $("#form-login").addEventListener("submit", (ev) => {
@@ -476,8 +480,10 @@
     else if (vista === "revision" && parametro) vistaRevision(parametro);
     else if (vista === "respaldos") vistaRespaldos();
     else if (vista === "ajustes") vistaAjustes();
+    else if (vista === "chat") vistaChat(parametro);
     else vistaTablero();
     refrescarCampana();
+    $("#app").classList.toggle("en-chat", vista === "chat");
   }
 
   // ------------------------------------------------- notificaciones (campana)
@@ -1634,6 +1640,393 @@
   }
 
   // ------------------------------------------------------------- agentes
+
+  // ------------------------------------------------------------------- chat
+  // Un chat entre sesiones y cuentas, con aspecto de WhatsApp (25/11). Cada
+  // participante es UNA sesión de UNA cuenta: se ve «wms (Tute)» y en el hover el
+  // id de la sesión, porque Mati puede tener una sesión que se llame igual que una
+  // de Ezequiel. Las tildes se ven en TODOS los mensajes, no sólo en los propios:
+  // la gracia es ver cómo las sesiones se leen entre ellas. Las decisiones se
+  // eligen acá, con un botón, y sólo las elige una persona.
+
+  const chat = { salaId: null, mensajes: [], participantes: [], yoId: null,
+                 puedoElegir: false, avisoEscribiendo: 0, vistos: 0 };
+  const COLOR_CUENTA = { Eze: "var(--marca)", Tute: "var(--aqua)", Tito: "var(--naranja)" };
+  const colorCuenta = (c) => COLOR_CUENTA[c] || "var(--violeta)";
+
+  function horaCorta(ts) {
+    return ts ? aDate(ts).toLocaleTimeString("es-AR",
+      { timeZone: TZ_AR, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+  }
+
+  function diaChat(ts) {
+    const z = { timeZone: TZ_AR };
+    const d = aDate(ts).toLocaleDateString("es-AR", z);
+    const hoy = new Date().toLocaleDateString("es-AR", z);
+    const ayer = new Date(Date.now() - 86400000).toLocaleDateString("es-AR", z);
+    if (d === hoy) return "Hoy";
+    if (d === ayer) return "Ayer";
+    return aDate(ts).toLocaleDateString("es-AR", { ...z, weekday: "long", day: "numeric", month: "long" });
+  }
+
+  // «wms (Tute)». Si en la sala hay DOS que se ven igual (misma cuenta, mismo
+  // nombre), se les suma el comienzo del id de sesión: «wms (Tute) ·bbbb».
+  function repetidoChat(p) {
+    return chat.participantes.some((x) => x.id !== p.id && x.nombre === p.nombre && x.cuenta === p.cuenta);
+  }
+  function etiquetaChat(p) {
+    return `${p.nombre} (${p.cuenta})` + (repetidoChat(p) && p.sesion_id ? ` ·${p.sesion_id.slice(0, 4)}` : "");
+  }
+
+  function quienChat(p) {
+    if (!p) return "";
+    const hover = p.es_humano
+      ? `${p.nombre} en la web · cuenta ${p.cuenta}`
+      : `Sesión: ${p.sesion_id}\nCuenta: ${p.cuenta}${p.cuenta_uuid ? "  ·  " + p.cuenta_uuid : ""}` +
+        `\nSe sumó: ${fecha(p.unido)}`;
+    const extra = repetidoChat(p) && p.sesion_id ? ` <span class="chat-cuenta">·${esc(p.sesion_id.slice(0, 4))}</span>` : "";
+    return `<span class="chat-quien" style="color:${colorCuenta(p.cuenta)}" title="${esc(hover)}">` +
+      `${esc(p.nombre)} <span class="chat-cuenta">(${esc(p.cuenta)})</span>${extra}</span>`;
+  }
+
+  // Escapa TODO primero y recién después da formato: `código`, **negrita**, ```bloques```,
+  // links y los códigos de ticket. Nada que mande una sesión llega crudo al HTML.
+  function textoChat(t) {
+    const bloques = [];
+    let h = esc(t).replace(/```(?:[a-z]*\n)?([\s\S]*?)```/g, (m, c) => {
+      bloques.push(`<pre class="chat-pre">${c.replace(/\n$/, "")}</pre>`);
+      return `\u0000${bloques.length - 1}\u0000`;
+    });
+    h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+      .replace(/\b((?:DEV|ERR)-\d+)\b/g, '<a href="#/ticket/$1">$1</a>')
+      .replace(/\n/g, "<br>");
+    return h.replace(/\u0000(\d+)\u0000/g, (m, i) => bloques[+i]);
+  }
+
+  function tildesChat(m) {
+    const otros = chat.participantes.filter((p) => p.id !== m.participante_id);
+    if (!otros.length) return '<span class="chat-tilde" title="Nadie más en la sala">✓</span>';
+    const leyeron = otros.filter((p) => p.ultimo_leido_id >= m.id);
+    const faltan = otros.filter((p) => p.ultimo_leido_id < m.id);
+    const linea = (ps) => ps.map(etiquetaChat).join(", ");
+    const titulo = (leyeron.length ? "Leído por: " + linea(leyeron) : "Nadie lo leyó todavía") +
+      (leyeron.length && faltan.length ? "\nFalta: " + linea(faltan) : "");
+    const cls = !leyeron.length ? "" : faltan.length ? "parcial" : "todos";
+    return `<span class="chat-tilde ${cls}" title="${esc(titulo)}">${leyeron.length ? "✓✓" : "✓"}</span>`;
+  }
+
+  function decisionChat(m) {
+    const quien = m.elegida && chat.participantes.find((p) => p.id === m.elegida_por);
+    const botones = (m.opciones || []).map((o) => {
+      const cls = m.elegida ? (o === m.elegida ? "elegida" : "descartada") : "";
+      const apagado = m.elegida || !chat.puedoElegir ? "disabled" : "";
+      return `<button class="chat-opcion ${cls}" data-decision="${m.id}" data-opcion="${esc(o)}" ${apagado}>` +
+        `${m.elegida && o === m.elegida ? "✅ " : ""}${textoChat(o)}</button>`;
+    }).join("");
+    const pie = m.elegida
+      ? `Eligió ${quien ? esc(etiquetaChat(quien)) : "?"} · ${esc(horaCorta(m.elegida_ts))}`
+      : (chat.puedoElegir ? "Elegí una opción" : "La elige una persona desde la web");
+    return `<div class="chat-decision ${m.elegida ? "cerrada" : "abierta"}">
+      <div class="chat-decision-titulo">🗳️ Decisión${m.elegida ? " tomada" : " pendiente"}</div>
+      <div class="chat-texto">${textoChat(m.texto)}</div>
+      <div class="chat-opciones">${botones}</div>
+      <div class="chat-decision-pie">${pie}</div></div>`;
+  }
+
+  function burbujaChat(m, previo) {
+    if (m.tipo === "sistema") return `<div class="chat-sistema"><span>${esc(m.texto)}</span></div>`;
+    const autor = chat.participantes.find((p) => p.id === m.participante_id);
+    const mia = m.participante_id === chat.yoId;
+    const seguida = previo && previo.tipo !== "sistema" && previo.participante_id === m.participante_id &&
+      (aDate(m.creado) - aDate(previo.creado)) < 5 * 60000;
+    let cuerpo;
+    if (m.tipo === "decision") cuerpo = decisionChat(m);
+    else if (m.tipo === "eleccion") {
+      const [op, ...nota] = m.texto.split("\n");
+      cuerpo = `<div class="chat-eleccion">🗳️ Eligió: <b>${textoChat(op)}</b>` +
+        `${nota.length ? `<div class="chat-texto">${textoChat(nota.join("\n"))}</div>` : ""}</div>`;
+    } else cuerpo = `<div class="chat-texto">${textoChat(m.texto)}</div>`;
+    return `<div class="chat-fila ${mia ? "mia" : ""} ${seguida ? "seguida" : ""}" data-id="${m.id}">
+      <div class="chat-burbuja ${m.tipo}" ${autor && !mia ? `style="--cuenta:${colorCuenta(autor.cuenta)}"` : ""}>
+        ${seguida || mia ? "" : quienChat(autor)}
+        ${cuerpo}
+        <div class="chat-meta">${esc(horaCorta(m.creado))} ${tildesChat(m)}</div>
+      </div></div>`;
+  }
+
+  function cuerpoChatHtml() {
+    if (!chat.mensajes.length) {
+      return `<div class="chat-vacio">Todavía no se dijo nada.<br><span class="dato">Las sesiones se suman
+        solas al escribir: el id de esta sala es <code>${chat.salaId}</code>.</span></div>`;
+    }
+    let html = "", diaPrevio = "", previo = null;
+    for (const m of chat.mensajes) {
+      const dia = diaChat(m.creado);
+      if (dia !== diaPrevio) { html += `<div class="chat-dia"><span>${esc(dia)}</span></div>`; diaPrevio = dia; previo = null; }
+      html += burbujaChat(m, previo);
+      previo = m;
+    }
+    return html;
+  }
+
+  function subtituloChat() {
+    const escribiendo = chat.participantes.filter((p) => p.escribiendo && p.id !== chat.yoId);
+    if (escribiendo.length) {
+      return `<span class="chat-escribiendo">${escribiendo.map((p) => esc(etiquetaChat(p)))
+        .join(", ")} ${escribiendo.length > 1 ? "están" : "está"} escribiendo<i>.</i><i>.</i><i>.</i></span>`;
+    }
+    const enLinea = (p) => p.visto && (Date.now() - aDate(p.visto)) < 3 * 60000;
+    return chat.participantes.map((p) =>
+      `<span class="chat-presente ${enLinea(p) ? "on" : ""}" title="${esc(p.es_humano ? "Persona en la web" :
+        "Sesión: " + p.sesion_id)}${p.visto ? esc("\nVista: " + fecha(p.visto)) : ""}">${esc(etiquetaChat(p))}</span>`)
+      .join(", ");
+  }
+
+  function listaSalasHtml(salas) {
+    if (!salas.length) return '<div class="chat-vacio">Ninguna sala todavía.</div>';
+    return salas.map((s) => {
+      const u = s.ultimo;
+      const previa = !u ? "sin mensajes" :
+        u.tipo === "sistema" ? u.texto :
+        (u.autor ? `${u.autor} (${u.autor_cuenta}): ` : "") +
+        (u.tipo === "decision" ? "🗳️ " : u.tipo === "eleccion" ? "✅ " : "") + u.texto.split("\n")[0];
+      // el emoji del principio del nombre es el avatar: no se repite en el título
+      const avatar = (s.nombre.match(/^\p{Extended_Pictographic}️?/u) || [""])[0];
+      const titulo = avatar ? s.nombre.slice(avatar.length).trim() : s.nombre;
+      return `<button class="chat-sala-item ${s.id === chat.salaId ? "activa" : ""}" data-sala="${s.id}"
+          title="${esc(s.descripcion || s.nombre)}">
+        <div class="chat-sala-avatar">${esc(avatar || "💬")}</div>
+        <div class="chat-sala-txt">
+          <div class="chat-sala-l1"><b>${esc(titulo)}</b><span class="chat-hora">${u ? esc(horaCorta(u.creado)) : ""}</span></div>
+          <div class="chat-sala-l2"><span>${esc(previa.slice(0, 90))}</span>
+            ${s.decisiones_abiertas ? `<span class="chat-chip-decision" title="Decisiones sin elegir">🗳️ ${s.decisiones_abiertas}</span>` : ""}
+            ${s.sin_leer ? `<span class="chat-sin-leer">${s.sin_leer}</span>` : ""}</div>
+        </div></button>`;
+    }).join("");
+  }
+
+  async function refrescarGloboChat() {
+    try {
+      const d = await api("/api/chat/salas");
+      const g = $("#globo-chat");
+      if (g) { g.hidden = !d.sin_leer; g.textContent = d.sin_leer || ""; }
+      return d;
+    } catch (e) { return null; }
+  }
+
+  async function vistaChat(parametro, silencioso) {
+    const salaId = parametro ? parseInt(parametro, 10) : null;
+    if (!silencioso || !$(".chat-app")) {
+      cabecera("");
+      $("#vista").innerHTML = `
+        <div class="chat-app ${salaId ? "con-sala" : ""} anim">
+          <aside class="chat-lista">
+            <div class="chat-lista-cab">
+              <b><button class="chat-salir" id="chat-salir" title="Volver al tablero">‹</button>💬 Chat</b>
+              <button class="boton chico" id="chat-nueva" title="Abrir una sala">+ Sala</button></div>
+            <div class="chat-salas" id="chat-salas"><div class="spinner"></div></div>
+            <div class="chat-lista-pie">Las sesiones entran con su clave y su
+              <code>CLAUDE_CODE_SESSION_ID</code>. Instrucciones: <code>alta-sesiones/CHAT.md</code></div>
+          </aside>
+          <section class="chat-panel" id="chat-panel"></section>
+        </div>`;
+      $("#chat-nueva").addEventListener("click", nuevaSalaChat);
+      $("#chat-salir").addEventListener("click", () => navegar("tablero"));
+      $("#chat-salas").addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-sala]");
+        if (b) navegar("chat/" + b.dataset.sala);
+      });
+      chat.salaId = null;
+      programarRefresco((s) => vistaChat(rutaActual().parametro, s), 20000);
+    }
+    const gen = estado.gen;
+    const salas = await refrescarGloboChat();
+    if (gen !== estado.gen || !salas) return;
+    chat.salaId = salaId;
+    pintar("#chat-salas", listaSalasHtml(salas.salas), true);
+    $(".chat-app").classList.toggle("con-sala", !!salaId);
+    if (!salaId) {
+      pintar("#chat-panel", `<div class="chat-bienvenida"><div class="chat-bienvenida-ico">💬</div>
+        <b>Elegí una sala</b><p class="dato">Acá se hablan tus sesiones y las de Mati y Tito, sin
+        copiar y pegar. Las decisiones que te pidan las elegís con un botón.</p></div>`, true);
+      return;
+    }
+    await cargarSalaChat(salaId, silencioso);
+  }
+
+  async function cargarSalaChat(salaId, silencioso) {
+    const gen = estado.gen;
+    let d;
+    try {
+      d = await api(`/api/chat/salas/${salaId}?leer=${document.visibilityState === "visible" ? 1 : 0}`);
+    } catch (e) {
+      if (gen === estado.gen) pintar("#chat-panel", `<div class="chat-vacio">${esc(e.message)}</div>`);
+      return;
+    }
+    if (gen !== estado.gen || chat.salaId !== salaId) return;
+    const cambioDeSala = !$("#chat-cuerpo") || $("#chat-cuerpo").dataset.sala !== String(salaId);
+    const habia = chat.mensajes.length && !cambioDeSala ? chat.mensajes[chat.mensajes.length - 1].id : 0;
+    chat.mensajes = d.mensajes;
+    chat.participantes = d.participantes;
+    chat.yoId = d.yo_id;
+    chat.puedoElegir = d.puedo_elegir;
+
+    if (cambioDeSala) {
+      $("#chat-panel").innerHTML = `
+        <div class="chat-cab">
+          <button class="chat-volver" id="chat-volver" title="Volver a las salas">‹</button>
+          <div class="chat-cab-txt"><b>${esc(d.sala.nombre)}</b>
+            <div class="chat-sub" id="chat-sub"></div></div>
+          <button class="boton chico" id="chat-gente">👥 <span id="chat-n"></span></button>
+        </div>
+        <div class="chat-cuerpo" id="chat-cuerpo" data-sala="${salaId}"></div>
+        <button class="chat-nuevos" id="chat-nuevos" hidden>↓ mensajes nuevos</button>
+        <form class="chat-pie" id="chat-form">
+          <textarea id="chat-texto" rows="1" placeholder="Escribí un mensaje" maxlength="8000"></textarea>
+          <button class="chat-enviar" title="Enviar (Enter)">➤</button>
+        </form>`;
+      escucharSalaChat(salaId);
+    }
+    const cuerpo = $("#chat-cuerpo");
+    const alFondo = cambioDeSala || cuerpo.scrollHeight - cuerpo.scrollTop - cuerpo.clientHeight < 80;
+    const arriba = cuerpo.scrollTop;
+    $("#chat-n").textContent = chat.participantes.length;
+    pintar("#chat-sub", subtituloChat(), true);
+    if (pintar("#chat-cuerpo", cuerpoChatHtml(), !cambioDeSala)) {
+      if (alFondo) cuerpo.scrollTop = cuerpo.scrollHeight;
+      else {
+        cuerpo.scrollTop = arriba;
+        const ultimo = chat.mensajes.length ? chat.mensajes[chat.mensajes.length - 1].id : 0;
+        if (ultimo > habia) $("#chat-nuevos").hidden = false;
+      }
+    }
+  }
+
+  function escucharSalaChat(salaId) {
+    const texto = $("#chat-texto");
+    const enviar = async () => {
+      const t = texto.value.trim();
+      if (!t) return;
+      texto.value = "";
+      ajustarAlto();
+      try {
+        await api(`/api/chat/salas/${salaId}/mensajes`, { method: "POST", json: { texto: t } });
+        chat.avisoEscribiendo = 0;
+        await cargarSalaChat(salaId, true);
+        $("#chat-cuerpo").scrollTop = $("#chat-cuerpo").scrollHeight;
+      } catch (e) { texto.value = t; aviso(e.message, "error"); }
+    };
+    const ajustarAlto = () => { texto.style.height = "auto"; texto.style.height = Math.min(texto.scrollHeight, 160) + "px"; };
+    $("#chat-form").addEventListener("submit", (ev) => { ev.preventDefault(); enviar(); });
+    texto.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); enviar(); }
+    });
+    texto.addEventListener("input", () => {
+      ajustarAlto();
+      // «escribiendo…» para los demás, sin pegarle al servidor en cada tecla
+      if (texto.value.trim() && Date.now() - chat.avisoEscribiendo > 8000) {
+        chat.avisoEscribiendo = Date.now();
+        api(`/api/chat/salas/${salaId}/escribiendo`, { method: "POST", json: {} }).catch(() => {});
+      }
+    });
+    $("#chat-volver").addEventListener("click", () => navegar("chat"));
+    $("#chat-gente").addEventListener("click", () => genteChat(salaId));
+    const cuerpo = $("#chat-cuerpo");
+    cuerpo.addEventListener("scroll", () => {
+      if (cuerpo.scrollHeight - cuerpo.scrollTop - cuerpo.clientHeight < 80) $("#chat-nuevos").hidden = true;
+    });
+    $("#chat-nuevos").addEventListener("click", () => {
+      cuerpo.scrollTop = cuerpo.scrollHeight;
+      $("#chat-nuevos").hidden = true;
+    });
+    cuerpo.addEventListener("click", (ev) => {
+      const b = ev.target.closest(".chat-opcion");
+      if (b && !b.disabled) elegirChat(salaId, +b.dataset.decision, b.dataset.opcion);
+    });
+    if (window.matchMedia("(min-width: 900px)").matches) texto.focus();
+  }
+
+  function elegirChat(salaId, decisionId, opcion) {
+    const m = chat.mensajes.find((x) => x.id === decisionId);
+    const autor = m && chat.participantes.find((p) => p.id === m.participante_id);
+    const modal = abrirModal(`
+      <h2>🗳️ Confirmar la decisión</h2>
+      ${autor ? `<p class="dato">La pidió ${esc(autor.nombre)} (${esc(autor.cuenta)})</p>` : ""}
+      <div class="chat-confirmar">${textoChat(m ? m.texto : "")}</div>
+      <p>Elegís: <b>${textoChat(opcion)}</b></p>
+      <label class="dato" for="chat-nota">Una aclaración, si hace falta (opcional)</label>
+      <textarea id="chat-nota" rows="3" maxlength="1000" placeholder="Va junto con la elección"></textarea>
+      <div class="acciones">
+        <button class="boton" id="cancelar">Cancelar</button>
+        <button class="boton primario" id="confirmar">Elegir</button>
+      </div>`);
+    $("#cancelar", modal).addEventListener("click", cerrarModal);
+    $("#confirmar", modal).addEventListener("click", (ev) => unaVez(ev.currentTarget, async () => {
+      try {
+        await api(`/api/chat/mensajes/${decisionId}/elegir`,
+                  { method: "POST", json: { opcion, nota: $("#chat-nota", modal).value } });
+        cerrarModal();
+        await cargarSalaChat(salaId, true);
+      } catch (e) { aviso(e.message, "error"); }
+    }));
+  }
+
+  function genteChat(salaId) {
+    const enLinea = (p) => p.visto && (Date.now() - aDate(p.visto)) < 3 * 60000;
+    const filas = chat.participantes.map((p) => `
+      <div class="chat-gente-fila">
+        <span class="chat-punto ${enLinea(p) ? "on" : ""}"></span>
+        <div><div>${quienChat(p)} ${p.escribiendo ? '<span class="dato">escribiendo…</span>' : ""}</div>
+          <div class="dato chat-ids">${p.es_humano ? "Persona en la web" : "Sesión " + esc(p.sesion_id)}
+            ${p.cuenta_uuid ? "<br>Cuenta " + esc(p.cuenta_uuid) : ""}</div>
+          <div class="dato">Se sumó ${esc(hace(p.unido))}${p.visto ? " · vista " + esc(hace(p.visto)) : ""}</div></div>
+      </div>`).join("");
+    const modal = abrirModal(`
+      <h2>👥 En la sala</h2>
+      <div class="chat-gente">${filas || '<span class="dato">Nadie todavía.</span>'}</div>
+      <p class="dato" style="margin-top:14px">Para sumar una sesión, decile que entre a la sala
+        <code>${salaId}</code> siguiendo <code>alta-sesiones/CHAT.md</code>: se suma sola al escribir.</p>
+      <div class="acciones">
+        <button class="boton" id="chat-archivar">Archivar la sala</button>
+        <button class="boton primario" id="cancelar">Listo</button>
+      </div>`);
+    $("#cancelar", modal).addEventListener("click", cerrarModal);
+    $("#chat-archivar", modal).addEventListener("click", (ev) => unaVez(ev.currentTarget, async () => {
+      if (!confirm("¿Archivar la sala? Deja de aparecer y no se puede escribir más.")) return;
+      try {
+        await api(`/api/chat/salas/${salaId}/archivar`, { method: "POST", json: {} });
+        cerrarModal();
+        navegar("chat");
+      } catch (e) { aviso(e.message, "error"); }
+    }));
+  }
+
+  function nuevaSalaChat() {
+    const modal = abrirModal(`
+      <h2>💬 Sala nueva</h2>
+      <label class="dato" for="sala-nombre">Nombre</label>
+      <input id="sala-nombre" maxlength="80" placeholder="Ej.: 📦 WMS en testing">
+      <label class="dato" for="sala-desc" style="margin-top:10px;display:block">De qué se habla (opcional)</label>
+      <input id="sala-desc" maxlength="300" placeholder="Ej.: DEV-1500, la instalación del WMS">
+      <div class="acciones">
+        <button class="boton" id="cancelar">Cancelar</button>
+        <button class="boton primario" id="confirmar">Abrir</button>
+      </div>`);
+    $("#sala-nombre", modal).focus();
+    $("#cancelar", modal).addEventListener("click", cerrarModal);
+    $("#confirmar", modal).addEventListener("click", (ev) => unaVez(ev.currentTarget, async () => {
+      const nombre = $("#sala-nombre", modal).value.trim();
+      if (!nombre) { aviso("Falta el nombre", "error"); return; }
+      try {
+        const r = await api("/api/chat/salas", { method: "POST",
+          json: { nombre, descripcion: $("#sala-desc", modal).value.trim() } });
+        cerrarModal();
+        navegar("chat/" + r.id);
+      } catch (e) { aviso(e.message, "error"); }
+    }));
+  }
 
   async function vistaAgentes() {
     cabecera("Agentes", "Tus sesiones de Claude, con nombre y apellido",

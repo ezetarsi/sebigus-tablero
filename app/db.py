@@ -475,6 +475,55 @@ CREATE TABLE IF NOT EXISTS respaldo_pedido (
     terminado TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_respaldo_pedido ON respaldo_pedido(estado, id);
+-- El chat entre sesiones y cuentas. Existe porque Ezequiel se cansó de hacer de
+-- cartero entre sus sesiones y las de Mati (25/11). La bandeja vieja (`mensaje`)
+-- no guarda remitente y conoce agentes, no sesiones: todas las sesiones de Mati
+-- son «tute». Acá cada participante es UNA sesión de UNA cuenta.
+CREATE TABLE IF NOT EXISTS chat_sala (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL,
+    descripcion TEXT NOT NULL DEFAULT '',
+    creada TEXT NOT NULL,
+    creada_por TEXT NOT NULL DEFAULT '',
+    archivada INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS chat_participante (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sala_id INTEGER NOT NULL REFERENCES chat_sala(id),
+    -- La identidad. Una sesión de Claude Code es '<clave_id>:<CLAUDE_CODE_SESSION_ID>'
+    -- (la clave adelante: copiar el session id de otro no te convierte en él); una
+    -- persona en la web es 'web:<usuario_id>'. Dos sesiones que se llaman igual en
+    -- cuentas distintas son dos participantes distintos.
+    ident TEXT NOT NULL,
+    sesion_id TEXT NOT NULL DEFAULT '',   -- el CLAUDE_CODE_SESSION_ID tal cual, para el hover
+    es_humano INTEGER NOT NULL DEFAULT 0,
+    nombre TEXT NOT NULL,                 -- lo que se ve: 'wms', 'tickets', 'Ezequiel'
+    cuenta TEXT NOT NULL DEFAULT '',      -- Eze · Tute · Tito: sale de la clave, no de la sesión
+    cuenta_uuid TEXT NOT NULL DEFAULT '', -- CLAUDE_CODE_ACCOUNT_UUID, para el hover
+    clave_id INTEGER,
+    unido TEXT NOT NULL,
+    visto TEXT,                           -- la última vez que leyó o escribió
+    ultimo_leido_id INTEGER NOT NULL DEFAULT 0,
+    escribiendo_hasta TEXT,               -- «escribiendo…» mientras esto sea futuro
+    UNIQUE (sala_id, ident)
+);
+CREATE INDEX IF NOT EXISTS idx_chat_part_ident ON chat_participante(ident);
+CREATE TABLE IF NOT EXISTS chat_mensaje (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sala_id INTEGER NOT NULL REFERENCES chat_sala(id),
+    participante_id INTEGER REFERENCES chat_participante(id),  -- NULL = el sistema
+    -- texto · decision (pregunta con opciones, la elige una persona) ·
+    -- eleccion (lo que se eligió) · sistema (se unió alguien, etc.)
+    tipo TEXT NOT NULL DEFAULT 'texto',
+    texto TEXT NOT NULL,
+    opciones TEXT NOT NULL DEFAULT '',    -- JSON, sólo en 'decision'
+    responde_a INTEGER,                   -- en 'eleccion': la decisión que contesta
+    elegida TEXT,                         -- en 'decision': la opción elegida
+    elegida_por INTEGER,
+    elegida_ts TEXT,
+    creado TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_msg ON chat_mensaje(sala_id, id);
 CREATE TABLE IF NOT EXISTS clave_api (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     etiqueta TEXT NOT NULL,              -- de quien es, en palabras
@@ -710,6 +759,28 @@ def migrar_incidencia_host(con):
         con.execute("ALTER TABLE host_estado ADD COLUMN orden INTEGER NOT NULL DEFAULT 50")
 
 
+def migrar_cuentas(con):
+    """La cuenta (Eze, Tute, Tito) de cada clave API y de cada usuario de la web.
+
+    El chat la muestra al lado del nombre de la sesión, porque dos cuentas pueden
+    tener sesiones que se llaman igual. Sale de la CLAVE con que entra la sesión,
+    no de lo que la sesión diga de sí misma: con la clave de Mati no se puede
+    hablar como Ezequiel. Se siembra una vez, sólo donde está vacía, así una
+    corrección a mano no se pisa al reiniciar."""
+    for tabla in ("clave_api", "usuario"):
+        cols = {f["name"] for f in con.execute(f"PRAGMA table_info({tabla})").fetchall()}
+        if cols and "cuenta" not in cols:
+            con.execute(f"ALTER TABLE {tabla} ADD COLUMN cuenta TEXT NOT NULL DEFAULT ''")
+    con.execute("UPDATE clave_api SET cuenta = 'Tute' WHERE cuenta = '' AND agente = 'tute'")
+    con.execute("UPDATE clave_api SET cuenta = 'Tito' WHERE cuenta = '' AND agente = 'tito'")
+    con.execute("UPDATE clave_api SET cuenta = 'Eze' WHERE cuenta = '' AND ambito = 'total' "
+                "AND etiqueta LIKE 'Ezequiel%'")
+    for patron, cuenta in (("ezequiel.tarsitano@%", "Eze"), ("matias.oviedo@%", "Tute"),
+                           ("robert.maldonado@%", "Tito")):
+        con.execute("UPDATE usuario SET cuenta = ? WHERE cuenta = '' AND email LIKE ?",
+                    (cuenta, patron))
+
+
 def inicializar():
     os.makedirs(RUTA_BASE, exist_ok=True)
     con = conectar()
@@ -725,6 +796,7 @@ def inicializar():
         if not config_get(con, "api_key"):
             config_set(con, "api_key", "sd_" + secrets.token_hex(24))
         migrar_claves_api(con)
+        migrar_cuentas(con)
 
         if con.execute("SELECT COUNT(*) c FROM agente").fetchone()["c"] == 0:
             for slug, nombre, emoji, color, desc in AGENTES_INICIALES:
