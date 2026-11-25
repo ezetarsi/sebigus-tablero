@@ -4298,6 +4298,9 @@ def _chat_nuevos_para(con, yo, desde, solo_menciones=False):
         "LEFT JOIN chat_participante p ON p.id = m.participante_id "
         "JOIN chat_participante yo ON yo.sala_id = m.sala_id AND yo.ident = ? "
         "WHERE m.id > ? AND s.archivada = 0 AND COALESCE(m.participante_id, 0) != yo.id "
+        # lo que ya leyó (con `leer` o en la web) no la vuelve a despertar: el
+        # cursor del vigía es local y no se entera de esas lecturas
+        "AND m.id > yo.ultimo_leido_id "
         "AND m.tipo != 'sistema' ORDER BY m.id LIMIT 200", (yo["ident"], desde)).fetchall()
     out, hasta = [], desde
     for f in filas:
