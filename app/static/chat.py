@@ -84,7 +84,11 @@ def salir(msg, cod=1):
     sys.exit(cod)
 
 
-def pedir(ruta, cuerpo=None, timeout=30):
+class CorteDeRed(Exception):
+    """Un error de red, no del tablero: vale la pena reintentar."""
+
+
+def pedir(ruta, cuerpo=None, timeout=30, reintentable=False):
     est = leer_estado()
     headers = {
         "X-API-Key": clave(),
@@ -104,8 +108,13 @@ def pedir(ruta, cuerpo=None, timeout=30):
             detalle = json.loads(e.read().decode("utf-8")).get("detail")
         except Exception:  # noqa: BLE001
             detalle = None
+        # un 502/503/504 es el proxy o un reinicio del tablero: pasajero
+        if reintentable and e.code in (502, 503, 504):
+            raise CorteDeRed("el tablero contestó %s" % e.code)
         salir("El tablero contestó %s: %s" % (e.code, detalle or e.reason))
     except (urllib.error.URLError, OSError) as e:
+        if reintentable:
+            raise CorteDeRed(str(e))
         salir("No pude hablar con el tablero: %s" % e)
 
 
@@ -213,9 +222,21 @@ def cmd_esperar(args):
     est = leer_estado()
     desde = int(est.get("visto_hasta") or 0)
     limite = time.time() + horas * 3600
+    fallos = 0
     while time.time() < limite:
-        d = pedir("/api/chat/esperar?desde=%d&timeout=45%s" % (desde, "&solo_menciones=1" if solo else ""),
-                  timeout=60)
+        # Un corte de red no puede matar a un vigía de 8 horas: pasó el 25/11
+        # ("connection forcibly closed") con el tablero sano. Se reintenta con
+        # espera creciente; recién 30 fallos seguidos (~25 min) cortan.
+        try:
+            d = pedir("/api/chat/esperar?desde=%d&timeout=45%s" % (desde, "&solo_menciones=1" if solo else ""),
+                      timeout=60, reintentable=True)
+        except CorteDeRed as e:
+            fallos += 1
+            if fallos >= 30:
+                salir("Sin tablero hace %d intentos (%s): corto el vigía." % (fallos, e))
+            time.sleep(min(60, 5 * fallos))
+            continue
+        fallos = 0
         if d.get("mensajes"):
             est = leer_estado()
             est["visto_hasta"] = d["ultimo_id"]
@@ -242,8 +263,9 @@ COMANDOS = {"salas": cmd_salas, "leer": cmd_leer, "unirse": cmd_unirse,
 
 def main():
     args = sys.argv[1:]
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    for flujo in (sys.stdout, sys.stderr):
+        if hasattr(flujo, "reconfigure"):
+            flujo.reconfigure(encoding="utf-8", errors="replace")
     if "--como" in args:
         i = args.index("--como")
         if i + 1 >= len(args):
