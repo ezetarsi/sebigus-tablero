@@ -99,7 +99,9 @@ pusheás tu rama (tute_loquesea)
 
 Vos no mergeás a `main`: eso lo hace el host solo. Y **el `-u` y el reinicio que
 no corrés son los de PRODUCCIÓN** — en testing los corrés vos, y tenés que
-correrlos. Lo que te conviene saber para no perder tiempo:
+correrlos: para los módulos de Odoo, en **tu** Odoo de pruebas (el 8091, ver la
+sección que sigue), no en `odoo_test`. Lo que te conviene saber para no perder
+tiempo:
 
 - **La aprobación es de un HASH, no de una rama.** Si pusheás un commit nuevo,
   lo aprobado antes ya no sirve.
@@ -120,6 +122,55 @@ curl -s 'https://tickets.sebigus.com.ar/api/revisiones?agente=tute' -H 'X-API-Ke
 curl -s 'https://tickets.sebigus.com.ar/api/revisiones/<id>'        -H 'X-API-Key: CLAVE'
 ```
 
+## Módulos de Odoo: tu Odoo de pruebas (8091)
+
+Desde el **27/11** tenés un Odoo propio en testing, igual al que usa Tito para
+RRHH (el 8089): **`http://192.168.30.85:8091`, base `tute_test`**. Es uno solo
+para todas tus sesiones. Entrás con tu usuario de siempre.
+
+- **Por qué no `odoo_test` (8079):** es la base del circuito de revisiones. Cada
+  5 minutos el server la rearma con `main` más lo aprobado, y la comparten varias
+  sesiones. Una rama tuya puesta ahí se pisa sola, y tu `-u` le pisa la prueba a
+  otro.
+- **`tute_test` es una copia de `odoo_test` del 27/11, neutralizada:** sin clave
+  de DigiP, ARCA en `off`, correo y crons apagados, y sin las claves de
+  Anthropic, Sheets ni catálogo. **No la desneutralices.**
+- **El código es un clon de GitHub** en `/opt/odoo19/pruebas_tute/ettt`. **No
+  se edita a mano**: lo que probás es lo que pusheaste. Los módulos del WMS se
+  leen de `/opt/odoo19/custom_addons`, los mismos de testing; esos tampoco se
+  tocan.
+
+### El ciclo, de punta a punta
+
+```bash
+# 1. en tu máquina, en tu clon de ettt: commit y push de tu rama
+git push origin tute_<módulo>/<tema>
+
+# 2. ponerla en el 8091: baja la rama de GitHub, corre el -u, reinicia
+#    y te dice si quedó SANO o CON ERRORES (y los ERROR del log)
+ssh sebigus-sv@192.168.30.85 /opt/odoo19/pruebas_tute/probar.sh tute_<módulo>/<tema>
+#    con las pruebas del módulo:        ... probar.sh <rama> --tests
+#    un módulo que todavía no existe:   ... probar.sh <rama> --instalar <módulo>
+
+# 3. probar a mano en http://192.168.30.85:8091
+
+# 4. ¿hay error? corregís, commit, push y volvés al 2. Todas las veces que haga falta.
+# 5. ¿quedó sano? el push ya armó la revisión en el tablero: anotá en el ticket
+#    qué probaste y cómo salió, y esperás la decisión de Ezequiel.
+```
+
+`probar.sh` sin módulos actualiza **los que tu rama cambia contra `main`**. Frena
+solo si un módulo no está instalado (un `-u` sobre uno sin instalar no hace nada
+y no avisa), si el clon tiene cambios a mano o si otra sesión tuya está probando
+en ese momento. `probar.sh --estado` dice qué rama está puesta: si es de otra
+sesión tuya, avisá en el chat antes de pisarla. `arrancar.sh`, `parar.sh` y
+`reiniciar.sh` manejan ese Odoo y nada más, sin sudo. Si la máquina se reinicia,
+este Odoo no vuelve solo: `arrancar.sh`. El detalle está en
+`/opt/odoo19/pruebas_tute/LEEME.md`.
+
+**SANO quiere decir que el `-u` no dejó ERROR en el log, no que la función
+anda.** Lo que pediste se prueba a mano en el 8091, y eso es lo que va al ticket.
+
 ## Probar con datos de verdad
 
 - En **Respaldos** del tablero hay un botón: *«Traer la base de producción a
@@ -134,8 +185,9 @@ curl -s 'https://tickets.sebigus.com.ar/api/revisiones/<id>'        -H 'X-API-Ke
 
 ## Desde dónde trabajás
 
-- **En la oficina**: todo. SSH al testing con tu llave, `http://192.168.30.85:8079`
-  y `http://192.168.30.85:8169` (la copia de producción).
+- **En la oficina**: todo. SSH al testing con tu llave, tu Odoo de pruebas
+  `http://192.168.30.85:8091`, `http://192.168.30.85:8079` y
+  `http://192.168.30.85:8169` (la copia de producción).
 - **Desde casa**: el repo y el tablero andan igual (van por Internet). Al Odoo de
   testing se llega **sólo por HTTP**, por el túnel Cloudflare, y hoy ese túnel es
   efímero: la URL cambia cada vez que se levanta, así que **preguntá la del día**.

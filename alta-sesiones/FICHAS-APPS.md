@@ -63,7 +63,7 @@ Es el único terreno que pasa por el **circuito de revisiones**. En la plantilla
 | `{{RAMA_PREFIJO}}` | `tute_<módulo>` → p. ej. `tute_hr_enhancement/faltas` |
 | `{{CARPETA_LOCAL}}` | su clon de `ettt` (recomendado: `C:\ettt`; el de Ezequiel está en `C:\tmp\et`, que es temporal y no conviene copiar) |
 | `{{REPO}}` | `git@github.com:ezetarsi/ettt.git`, base `main` — 142 módulos |
-| `{{TESTING}}` | `http://192.168.30.85:8079` · base `odoo_test` |
+| `{{TESTING}}` | **su** Odoo de pruebas: `http://192.168.30.85:8091` · base `tute_test` (con `/opt/odoo19/pruebas_tute/probar.sh`). El 8079 · `odoo_test` es el del circuito de revisiones |
 | `{{PROD}}` | `https://odoo.sebigus.com.ar` · base `odoo_prod` — **sin acceso** |
 | `{{BASE}}` | PostgreSQL. Testing: `odoo_test` (peer auth con `sebigus-sv`, sin contraseña) |
 | `{{README}}` | el `README.md` del módulo, y `C:\odoo19\DESPLIEGUE.md` |

@@ -285,19 +285,18 @@ producción, no el acto de actualizar.
 - **Tu app en testing** vive en `/home/sebigus-sv/preventa` y escucha en el
   **8096** del `192.168.30.85`. La levantás y la frenás vos: corre con tu mismo
   usuario.
-- **Si el pedido toca un módulo de Odoo**, el ciclo en testing (base `odoo_test`,
-  puerto 8079) es tuyo también:
+- **Si el pedido toca un módulo de Odoo**, no va a `odoo_test` (8079: es la base del
+  circuito de revisiones y se rearma sola cada 5 minutos). Va a **tu Odoo de
+  pruebas**, `http://192.168.30.85:8091` (base `tute_test`): pusheás la rama de
+  `ettt` y corrés
 
 ```bash
-/opt/odoo19/venv/bin/python /opt/odoo19/odoo/odoo-bin -c /etc/odoo19.conf     -d odoo_test -u <tu_modulo> --stop-after-init
-bash /home/sebigus-sv/reiniciar_odoo.sh
+ssh sebigus-sv@192.168.30.85 /opt/odoo19/pruebas_tute/probar.sh tute_<módulo>/<tema>   # --tests / --instalar <m>
 ```
 
-  Con tres advertencias que ya costaron horas: **el reinicio no es opcional**
-  (sin él la interfaz revienta con `field is undefined`), **el `-u` no escribe
-  nada en pantalla** (va a `/var/log/odoo/odoo19.log`, así que un stdout vacío no
-  es un éxito) y **un módulo sin instalar lo saltea en silencio** (en `odoo_test`
-  hay 571 sin instalar).
+  Baja la rama, corre el `-u`, reinicia y dice **SANO** o **CON ERRORES**. Si hay
+  error: corregís, push y otra vez. Si quedó sano, el push ya es la revisión del
+  tablero. Detalle en `TUTE.md` y en `/opt/odoo19/pruebas_tute/LEEME.md`.
 - **No tenés sudo**, y no hace falta: las carpetas, el venv y el servicio son del
   usuario `sebigus-sv`, y el reinicio es un `kill -9` al proceso propio que
   systemd levanta solo. `apt` y `systemctl` no; si creés que hacen falta, pedilo.

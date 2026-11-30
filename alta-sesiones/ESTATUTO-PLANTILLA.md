@@ -320,8 +320,30 @@ De eso salen dos reglas:
 el `-u`, reiniciás Odoo y levantás o frenás las apps que corren con tu usuario.
 Lo que está prohibido es producción, no el acto de actualizar.
 
-Server `sebigus-sv@192.168.30.85`, Odoo 19 en el **8079**, base **`odoo_test`**.
-El ciclo completo de un cambio en un módulo:
+**Módulos de Odoo (`ettt`): en TU Odoo de pruebas, no en `odoo_test`.** Desde el
+27/11 las sesiones de Tute tienen uno propio, como el de Tito (8089):
+**`http://192.168.30.85:8091`, base `tute_test`**, una copia neutralizada de
+`odoo_test`. `odoo_test` (8079) es la base del circuito de revisiones: cada 5
+minutos el server la rearma con `main` más lo aprobado, y una rama puesta ahí se
+pisa sola. El ciclo:
+
+```bash
+git push origin tute_<módulo>/<tema>                                   # 1. pusheás
+ssh sebigus-sv@192.168.30.85 /opt/odoo19/pruebas_tute/probar.sh tute_<módulo>/<tema>   # 2. -u + reinicio
+#   --tests corre las pruebas del módulo; --instalar <módulo> para uno nuevo
+# 3. probás a mano en el 8091
+# 4. con error: corregís, push y volvés al 2  ·  5. sano: el push ya es la revisión del tablero
+```
+
+`probar.sh` baja la rama de GitHub, saca los módulos que cambia contra `main`,
+frena si alguno no está instalado, corre el `-u` con su log aparte, reinicia y
+dice **SANO** o **CON ERRORES**: las trampas 1 a 3 de abajo ya las resuelve él.
+El clon `/opt/odoo19/pruebas_tute/ettt` **no se edita a mano**. Detalle en
+`/opt/odoo19/pruebas_tute/LEEME.md`.
+
+Lo de abajo es cómo funciona el Odoo de testing compartido (8079, `odoo_test`),
+para entenderlo y para las apps que no son módulos; **no es el camino para
+probar tu rama de `ettt`**:
 
 ```bash
 ssh sebigus-sv@192.168.30.85
