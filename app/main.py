@@ -2176,7 +2176,71 @@ def _rev_completa(con, f):
         "SELECT commit_hash, ruta, cambio, agregadas, borradas, binario "
         "FROM revision_archivo WHERE revision_id = ? AND commit_hash IS NOT NULL "
         "ORDER BY commit_hash, ruta", (d["id"],)).fetchall()]
+    d["prueba_local"] = _prueba_local(con, d["rama"], d["head"], completa=True)
     return d
+
+
+def _prueba_local(con, rama, head, completa=False):
+    """Lo último que dio probar.sh (el Odoo de pruebas del autor) para la rama.
+
+    Si se probó este mismo head, eso; si no, la última corrida de la rama,
+    marcada como de un commit anterior: «probó otra cosa» también es un dato.
+    Ezequiel 30/11: «sumá el resultado del 8091 a la revisión»."""
+    f = con.execute("SELECT * FROM prueba_rama WHERE rama = ? AND head = ? "
+                    "ORDER BY id DESC LIMIT 1", (rama, head)).fetchone()
+    al_dia = bool(f)
+    if not f:
+        f = con.execute("SELECT * FROM prueba_rama WHERE rama = ? "
+                        "ORDER BY id DESC LIMIT 1", (rama,)).fetchone()
+    if not f:
+        return None
+    if not completa:
+        return {"resultado": f["resultado"], "al_dia": al_dia, "creada": f["creada"]}
+    p = dict(f)
+    p["al_dia"] = al_dia
+    p["corridas"] = con.execute("SELECT COUNT(*) n FROM prueba_rama WHERE rama = ?",
+                                (rama,)).fetchone()["n"]
+    return p
+
+
+@app.post("/api/ramas/prueba")
+async def reportar_prueba_rama(request: Request):
+    """probar.sh avisa cómo le fue a una rama en el Odoo de pruebas (8091).
+
+    Va con la clave API del host de testing. Es lo que el autor vio antes de
+    pedir la revisión: no reemplaza al diagnóstico ni a la prueba del merge."""
+    con = db.conectar()
+    try:
+        if not auth.api_key_valida(con, request):
+            raise HTTPException(401, "Falta la clave API")
+        d = await request.json()
+        rama = str(d.get("rama") or "").strip()[:120]
+        head = str(d.get("head") or "").strip().lower()[:40]
+        resultado = str(d.get("resultado") or "").strip().lower()
+        if not rama or not re.fullmatch(r"[0-9a-f]{7,40}", head):
+            raise HTTPException(400, "Faltan 'rama' y 'head' (hash de git)")
+        if resultado not in ("sano", "con_errores"):
+            raise HTTPException(400, "'resultado' es sano o con_errores")
+
+        def entero(x):
+            try:
+                return max(0, int(x or 0))
+            except (TypeError, ValueError):
+                return 0
+        cur = con.execute(
+            "INSERT INTO prueba_rama (rama, head, donde, resultado, modulos, instalados, "
+            "tests, errores, fallas, detalle, log, creada) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (rama, head, str(d.get("donde") or "")[:80], resultado,
+             str(d.get("modulos") or "")[:400], str(d.get("instalados") or "")[:400],
+             1 if d.get("tests") else 0, entero(d.get("errores")), entero(d.get("fallas")),
+             str(d.get("detalle") or "")[:6000], str(d.get("log") or "")[:300], db.ahora()))
+        con.commit()
+        avisar_cambio("revisiones")
+        rev = con.execute("SELECT id FROM revision WHERE rama = ? AND head = ? ",
+                          (rama, head)).fetchone()
+        return {"ok": True, "id": cur.lastrowid, "revision": rev["id"] if rev else None}
+    finally:
+        con.close()
 
 
 @app.post("/api/revisiones")
@@ -2327,6 +2391,7 @@ async def listar_revisiones(request: Request):
                 "SELECT COUNT(*) n FROM revision_item WHERE revision_id = ? AND tipo = 'reparo'",
                 (d["id"],)).fetchone()["n"]
             d["edad_seg"] = segundos_entre(d["creada"], ahora_ts)
+            d["prueba_local"] = _prueba_local(con, d["rama"], d["head"])
             salida.append(d)
         return {"revisiones": salida,
                 "abiertas": con.execute(

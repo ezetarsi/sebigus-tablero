@@ -338,6 +338,8 @@ ssh sebigus-sv@192.168.30.85 /opt/odoo19/pruebas_tute/probar.sh tute_<módulo>/<
 `probar.sh` baja la rama de GitHub, saca los módulos que cambia contra `main`,
 frena si alguno no está instalado, corre el `-u` con su log aparte, reinicia y
 dice **SANO** o **CON ERRORES**: las trampas 1 a 3 de abajo ya las resuelve él.
+El resultado queda en la revisión de la rama en el tablero (con el commit
+probado), y si la base quedó atrás de `main` alinea esos módulos y lo dice aparte.
 El clon `/opt/odoo19/pruebas_tute/ettt` **no se edita a mano**. Detalle en
 `/opt/odoo19/pruebas_tute/LEEME.md`.
 

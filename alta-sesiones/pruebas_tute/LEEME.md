@@ -26,11 +26,14 @@ ssh sebigus-sv@192.168.30.85 /opt/odoo19/pruebas_tute/probar.sh tute_x/y --insta
 
 # 3. probar en http://192.168.30.85:8091
 # 4. si hay error: corregir, commit, push y volver al 2
-# 5. si quedó sano: el push ya armó la revisión en el tablero; avisá en el ticket que está probada
+# 5. si quedó sano: el push ya armó la revisión en el tablero, y probar.sh le deja el resultado
 ```
 
 Sin módulos, `probar.sh` actualiza los que la rama cambia contra `main`. Frena si un módulo no está
 instalado (un `-u` sobre uno sin instalar no hace nada y no avisa) y si otra sesión está probando.
+Si la base quedó atrás de `main` en algún módulo instalado, lo actualiza también y lo dice aparte.
+Cada corrida se publica en la revisión de la rama en el tablero (SANO / CON ERRORES y qué commit),
+con la clave del ejecutor de este host (`~/.sebidev-aplicar.env`): no la copies a otro lado.
 
 ## Otros comandos
 

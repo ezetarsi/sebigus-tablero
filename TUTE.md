@@ -155,14 +155,22 @@ ssh sebigus-sv@192.168.30.85 /opt/odoo19/pruebas_tute/probar.sh tute_<módulo>/<
 # 3. probar a mano en http://192.168.30.85:8091
 
 # 4. ¿hay error? corregís, commit, push y volvés al 2. Todas las veces que haga falta.
-# 5. ¿quedó sano? el push ya armó la revisión en el tablero: anotá en el ticket
-#    qué probaste y cómo salió, y esperás la decisión de Ezequiel.
+# 5. ¿quedó sano? el push ya armó la revisión en el tablero, y probar.sh le
+#    deja el resultado (SANO o CON ERRORES, de qué commit): anotá en el ticket
+#    qué probaste a mano y cómo salió, y esperás la decisión de Ezequiel.
 ```
 
 `probar.sh` sin módulos actualiza **los que tu rama cambia contra `main`**. Frena
 solo si un módulo no está instalado (un `-u` sobre uno sin instalar no hace nada
 y no avisa), si el clon tiene cambios a mano o si otra sesión tuya está probando
-en ese momento. `probar.sh --estado` dice qué rama está puesta: si es de otra
+en ese momento. Si main avanzó y la base del 8091 quedó atrás en algún módulo
+instalado, lo actualiza también y lo dice aparte («viene de main, no de tu
+rama»): un error ahí no es tuyo, avisá en el chat.
+
+**Cada corrida queda en la revisión de la rama** (Ezequiel, 30/11): la ficha
+muestra «8091: sano», «8091: con errores» o «probó un commit anterior» si
+pusheaste después de probar. Diagnóstico y Ezequiel lo ven, así que probá el
+último push antes de pedir la decisión. `probar.sh --estado` dice qué rama está puesta: si es de otra
 sesión tuya, avisá en el chat antes de pisarla. `arrancar.sh`, `parar.sh` y
 `reiniciar.sh` manejan ese Odoo y nada más, sin sudo. Si la máquina se reinicia,
 este Odoo no vuelve solo: `arrancar.sh`. El detalle está en

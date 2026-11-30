@@ -435,6 +435,27 @@ CREATE TABLE IF NOT EXISTS revision_item (
     orden INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_revision_item ON revision_item(revision_id, orden);
+-- Lo que dio probar.sh en un Odoo de pruebas (el 8091 de Tute) para una rama.
+-- Va por rama y no por revisión: se puede probar antes de que el vigía
+-- publique la revisión, y la revisión nueva de un push la tiene que ver igual.
+-- Cada corrida es una fila; la ficha muestra la última y si es de su head.
+-- Lo reporta una máquina a la que el autor entra: es un dato, no una prueba.
+CREATE TABLE IF NOT EXISTS prueba_rama (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    rama TEXT NOT NULL,
+    head TEXT NOT NULL,
+    donde TEXT NOT NULL DEFAULT '',          -- p. ej. «8091 · tute_test»
+    resultado TEXT NOT NULL,                 -- sano | con_errores
+    modulos TEXT NOT NULL DEFAULT '',        -- -u que corrió
+    instalados TEXT NOT NULL DEFAULT '',     -- -i que corrió
+    tests INTEGER NOT NULL DEFAULT 0,        -- si corrió con --tests
+    errores INTEGER NOT NULL DEFAULT 0,      -- ERROR/CRITICAL en el log
+    fallas INTEGER NOT NULL DEFAULT 0,       -- pruebas que fallaron
+    detalle TEXT NOT NULL DEFAULT '',        -- las líneas de error, recortadas
+    log TEXT NOT NULL DEFAULT '',            -- ruta del log en el server
+    creada TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_prueba_rama ON prueba_rama(rama, id);
 CREATE TABLE IF NOT EXISTS copia_base (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     origen TEXT NOT NULL DEFAULT 'produccion-v19',

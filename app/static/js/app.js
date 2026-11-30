@@ -2287,6 +2287,18 @@
     conflicto: ["mal", "⛔ Git: choca con la base"],
   };
 
+  // Lo que dio probar.sh en el Odoo de pruebas del autor (el 8091 de Tute).
+  // Ezequiel 30/11: «sumá el resultado del 8091 a la revisión». Lo reporta una
+  // máquina a la que entra el autor: es lo que él vio, no una prueba del merge.
+  function chipPruebaLocal(r) {
+    const p = r.prueba_local;
+    if (!p) {
+      return /^tute[_/]/.test(r.rama || "") ? ["warn", "Sin probar en el 8091"] : null;
+    }
+    if (!p.al_dia) return ["warn", "8091: probó un commit anterior"];
+    return p.resultado === "sano" ? ["ok", "✔︎ 8091: sano"] : ["mal", "⛔ 8091: con errores"];
+  }
+
   function pintarDiff(texto) {
     // Coloreado simple por prefijo de línea. No es un editor: es para leer.
     return esc(texto).split("\n").map((ln) => {
@@ -2366,6 +2378,8 @@
             ${r.bloqueantes ? `<span class="rev-bloq">${r.bloqueantes} bloqueante${r.bloqueantes === 1 ? "" : "s"}</span>` : ""}
             ${!r.bloqueantes && r.reparos ? `<span class="rev-bloq corregir">${r.reparos} a corregir</span>` : ""}
             ${r.mergea === "conflicto" ? `<span class="rev-bloq">choca con ${esc(r.base)}</span>` : ""}
+            ${(() => { const pl = chipPruebaLocal(r); return pl
+              ? `<span class="rev-ver ${pl[0]}" title="Lo que dio probar.sh en el Odoo de pruebas del autor">${esc(pl[1])}</span>` : ""; })()}
             <span class="rev-est ${ec} ${andando ? "andando" : ""}">${andando
               ? `<span class="spinner mini"></span> ` : ""}${esc(et)}${r.superada_por ? " por #" + r.superada_por : ""}</span>
             <span class="dato">${esc(r.autor || "")} · ${esc(hace(r.creada))}</span>
@@ -2431,6 +2445,8 @@
     const afuera = todos.filter((x) => x.tipo === "aparte");
     const aCorregir = items.filter((x) => x.tipo === "bloqueante" || x.tipo === "reparo");
     const mg = MERGEA[r.mergea] || null;
+    const pl = chipPruebaLocal(r);
+    const pr = r.prueba_local;
     // Aprobar una PARTE (03/11): se eligen los commits que entran. Los de
     // merge no son elegibles -- traen la base a la rama y no se aplican
     // sueltos con cherry-pick.
@@ -2472,6 +2488,7 @@
             <span class="rev-est ${ec}">${esc(et)}</span>
             <span class="rev-dest ${esProd ? "prod" : ""}">${esProd ? "PRODUCCIÓN" : "testing"}</span>
             ${mg ? `<span class="rev-ver ${mg[0]}">${esc(mg[1])}</span>` : ""}
+            ${pl ? `<span class="rev-ver ${pl[0]}">${esc(pl[1])}</span>` : ""}
             ${esParcial ? `<span class="rev-ver warn">✂ Parcial: ${aplicados.length} de ${aplicables.length} commits</span>` : ""}
           </div>
         </div>
@@ -2503,6 +2520,23 @@
             <span class="et">Autor</span><span>${esc(r.autor || "—")}</span>
             ${r.modulos ? `<span class="et">Módulos a actualizar</span><span class="mono">${esc(r.modulos)}</span>` : ""}
           </div>
+          ${pr ? `<div class="rev-viene ${pr.al_dia && pr.resultado === "sano" ? "" : "superada"}">
+            <b>Prueba del autor en su Odoo${pr.donde ? " (" + esc(pr.donde) + ")" : ""}:
+            ${pr.resultado === "sano" ? "SANO" : "CON ERRORES"}</b> · ${esc(hace(pr.creada))}
+            · commit <span class="mono">${esc(String(pr.head).slice(0, 8))}</span>
+            ${pr.al_dia ? "(el de esta revisión)"
+              : "<b>— no es el de esta revisión</b>: lo último que se pushó no se probó todavía"}.
+            ${pr.modulos ? `-u <span class="mono">${esc(pr.modulos)}</span>` : ""}
+            ${pr.instalados ? ` · -i <span class="mono">${esc(pr.instalados)}</span>` : ""}
+            · ${pr.errores} ERROR/CRITICAL en el log${pr.tests ? ` · ${pr.fallas} prueba${pr.fallas === 1 ? "" : "s"} que fallaron` : " · sin pruebas automáticas"}
+            ${pr.corridas > 1 ? ` · ${pr.corridas} corridas de esta rama` : ""}.
+            <span class="dato">Es lo que vio el autor antes de pedir la revisión: que el -u no dejó errores.
+            No prueba el merge ni reemplaza el diagnóstico.</span>
+            ${pr.detalle ? `<details class="rev-afuera rev-prueba" ${pr.resultado !== "sano" ? "open" : ""}>
+              <summary>Detalle del log${pr.log ? ` <span class="mono dato">${esc(pr.log)}</span>` : ""}</summary>
+              <pre class="dif">${esc(pr.detalle)}</pre></details>` : ""}
+          </div>` : (pl ? `<div class="rev-viene superada"><b>Sin probar en el 8091:</b>
+            el autor todavía no corrió <span class="mono">probar.sh ${esc(r.rama)}</span>.</div>` : "")}
           ${elegible ? `<div class="rev-elegir-cab">Qué entra
             <span class="dato">destildá lo que no querés que se aplique; eso vuelve
             al autor con tu motivo</span>
