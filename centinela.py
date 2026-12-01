@@ -18,6 +18,7 @@
 #   - Dedupe LRU: las firmas vivas no se podan mientras sigan apareciendo.
 #
 # Uso:  centinela.py [ruta_log] [ruta_estado]   (los args son para las pruebas)
+import bisect
 import fcntl
 import hashlib
 import json
@@ -64,7 +65,34 @@ IGNORAR = (
     "Broken pipe",
     "ConnectionAbortedError",
     "Session expired",
+    # Escaneos externos con «..» en la ruta (buscan .env y parecidos): todo da
+    # 404 y no expone nada. Se descartaron 6 tickets iguales (ERR-0649/0650,
+    # 0661/0662, 0672/0673) y quedaban 2 abiertos (Ezequiel 01/12: filtrarlos).
+    "Dot segments are not allowed",
 )
+
+# Errores del NAVEGADOR que reporta web_error_report y no dicen nada: la
+# pantalla se cerró o se cambió mientras una llamada seguía en vuelo (OWL avisa
+# «Component is destroyed», el fetch «aborted due to shutdown»). El usuario no
+# ve nada roto. Solo se miran bloques de ese logger: un «Component is destroyed»
+# en otro lado sigue haciendo ticket (Ezequiel 01/12; ERR-0696, 0718, 0728).
+LOGGER_CLIENTE = "odoo.addons.web_error_report"
+IGNORAR_CLIENTE = (
+    "Component is destroyed",
+    "The operation was aborted due to shutdown",
+)
+
+# SerializationFailure que Odoo REINTENTÓ: cada intento fallido deja un bloque
+# ERROR (odoo.sql_db «bad query» o el traceback) y enseguida, mismo pid, un INFO
+# de odoo.service.model «SERIALIZATION_FAILURE, N tries left, try again...». Si
+# después sale bien, nadie vio nada (20 tickets descartados así). Se saltea SOLO
+# ese caso: si agota los intentos, odoo.http loguea el traceback sin reintento
+# atrás y eso SÍ es ticket (ERR-0701: el usuario vio el error); y si es código
+# propio que atrapa la excepción sin reintentar, tampoco hay «tries left» y
+# también es ticket (ERR-0359: lost update real en stock_erp). Ezequiel 01/12.
+SERIALIZACION = "could not serialize access due to concurrent update"
+LOGGER_REINTENTO = "odoo.service.model"
+RE_REINTENTO = re.compile(r"\btries left, try again in\b")
 
 # Ruido conocido por CONJUNTO: se ignora solo si TODOS los patrones del conjunto
 # aparecen en el bloque completo. Para firmas que necesitan contexto: la línea
@@ -396,6 +424,30 @@ def marcar_importaciones(texto):
     return eventos
 
 
+def marcar_reintentos(texto):
+    """Por pid: las posiciones de TODAS sus líneas con cabecera, y cuáles son el
+    aviso de reintento de odoo.service.model. Devuelve {pid: (ordenes, reintentos)}."""
+    mapa = {}
+    for orden, linea in enumerate(texto.splitlines()):
+        m = RE_LINEA.match(linea)
+        if not m:
+            continue
+        ordenes, reintentos = mapa.setdefault(m.group(2), ([], set()))
+        ordenes.append(orden)
+        if m.group(5) == LOGGER_REINTENTO and RE_REINTENTO.search(m.group(6)):
+            reintentos.add(orden)
+    return mapa
+
+
+def fue_reintentado(incidente, mapa):
+    """¿La línea que sigue a este bloque EN EL MISMO PID es el «tries left»?
+    Con 13 workers el log se intercala, por eso se busca por pid y no la línea
+    de abajo. Si el pid no vuelve a loguear en este texto no se sabe: ticket."""
+    ordenes, reintentos = mapa.get(incidente.get("pid"), ([], set()))
+    i = bisect.bisect_right(ordenes, incidente.get("orden", 0))
+    return i < len(ordenes) and ordenes[i] in reintentos
+
+
 def dentro_de_importacion(incidente, eventos, heredadas):
     """¿Ese PID estaba adentro de una importación cuando se logueó el bloque?
     Se resuelve por POSICIÓN y no por 'quedó abierta al final del texto': una
@@ -440,6 +492,10 @@ def recortar(lineas):
 
 def normalizar(texto):
     texto = re.sub(r"0x[0-9a-fA-F]+", "H", texto)
+    # UUIDs completos (p.ej. el id de un savepoint): sus bloques de 4 caracteres
+    # cambian en cada ocurrencia y no los cubre la regla de 8+, asi que cada
+    # repeticion del mismo error abria un ticket nuevo (ERR-0362).
+    texto = re.sub(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b", "U", texto)
     texto = re.sub(r"\b[0-9a-fA-F]{8,}\b", "H", texto)
     return re.sub(r"\d+", "N", texto)[:200]
 
@@ -571,11 +627,22 @@ def crear_ticket(clave, estado, firma, cuerpo, creados, aviso=None):
 
 
 def procesar_incidente(clave, estado, incidente, creados, pids_servidor,
-                       eventos_import=None, heredadas_import=()):
+                       eventos_import=None, heredadas_import=(), reintentos=None):
     firma, resumen = firma_de(incidente)
     if any(patron in resumen for patron in IGNORAR):
+        print(f"centinela: skip ruido pid={incidente.get('pid')} {resumen[:90]}",
+              flush=True)
         return
     bloque = "\n".join(incidente["lineas"])
+    if incidente["logger"] == LOGGER_CLIENTE and any(
+            patron in bloque for patron in IGNORAR_CLIENTE):
+        print(f"centinela: skip navegador pid={incidente.get('pid')} "
+              f"{resumen[:90]}", flush=True)
+        return
+    if SERIALIZACION in bloque and fue_reintentado(incidente, reintentos or {}):
+        print(f"centinela: skip reintentado pid={incidente.get('pid')} "
+              f"{incidente['logger']}: {resumen[:80]}", flush=True)
+        return
     for conjunto in IGNORAR_CONJUNTOS:
         if all(patron in bloque for patron in conjunto):
             print(f"centinela: skip conjunto {conjunto[1]!r} pid={incidente.get('pid')} "
@@ -804,6 +871,7 @@ def principal():
     # bloque dentro o fuera de una importación en curso.
     eventos_import = marcar_importaciones(texto) if texto else {}
     heredadas_import = set(estado.get("importando", {}))
+    reintentos = marcar_reintentos(texto) if texto else {}
     cerrados, abierto = extraer_incidentes(texto) if texto else ([], None)
     if abierto:
         if estado["resto_espera"] >= MAX_ESPERA_BLOQUE_ABIERTO:
@@ -818,7 +886,7 @@ def principal():
     # 3) procesar los bloques cerrados
     for incidente in cerrados:
         procesar_incidente(clave, estado, incidente, creados, pids_servidor,
-                           eventos_import, heredadas_import)
+                           eventos_import, heredadas_import, reintentos)
     # se recuerda DESPUÉS de procesar: durante el procesamiento manda el estado
     # heredado, no el que deja este texto
     recordar_importaciones(eventos_import, estado, heredadas_import)

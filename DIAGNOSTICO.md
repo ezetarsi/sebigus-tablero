@@ -224,3 +224,20 @@ into model`). Un traceback de Python durante una importación **sí** te llega.
 
 Cada salteo queda escrito en `centinela.log` con el prefijo `skip importacion`: si
 sospechás que se tapó algo real, ahí está el registro.
+
+Desde el 01/12 (decisión de Ezequiel) tampoco levanta ticket por:
+
+- **`Dot segments are not allowed`**: son escaneos externos con `..` en la ruta.
+  Todo da 404. Se descartaron seis tickets iguales. Queda en el log como `skip ruido`.
+- **Errores del navegador sin consecuencia** (logger `web_error_report`):
+  `Component is destroyed` y `The operation was aborted due to shutdown`. Pasan
+  cuando se cierra la pantalla con una llamada en vuelo. Queda como `skip navegador`.
+- **`SerializationFailure` que Odoo reintentó**: es el bloque de error seguido, en
+  el mismo pid, de `SERIALIZATION_FAILURE, N tries left`. Queda como `skip reintentado`.
+
+**Sí te siguen llegando** los `SerializationFailure` en dos casos:
+
+- cuando Odoo **agotó** los intentos (`maximum number of tries reached`, y después
+  el traceback de `odoo.http`, porque el usuario vio el error);
+- cuando el **código propio** atrapa la excepción sin reintentar, como los
+  `UPDATE "stock_erp"` del envío a DigiP. Así fue el lost update real de ERR-0359.
