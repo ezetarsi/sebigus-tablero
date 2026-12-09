@@ -29,6 +29,44 @@ def verificar_clave(clave, guardado):
         return False
 
 
+# ----------------------------------------------- «me olvidé la contraseña»
+MINUTOS_RESETEO = 30
+
+
+def _hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def crear_reseteo(con, usuario_id, ip=""):
+    """Un link de un solo uso que vence en MINUTOS_RESETEO. Devuelve el token;
+    en la base queda sólo su hash."""
+    token = secrets.token_urlsafe(32)
+    expira = (db.ahora_dt() + timedelta(minutes=MINUTOS_RESETEO)).strftime(db.FORMATO)
+    con.execute("INSERT INTO reseteo_clave (usuario_id, token_hash, creado, expira, ip) "
+                "VALUES (?,?,?,?,?)", (usuario_id, _hash_token(token), db.ahora(), expira, ip))
+    return token
+
+
+def usar_reseteo(con, token, nueva):
+    """Cambia la contraseña con un link vigente. Devuelve el usuario o None.
+    Quema ese link y cualquier otro pendiente del mismo usuario, y cierra todas
+    sus sesiones abiertas: si alguien le había tomado la cuenta, queda afuera."""
+    fila = con.execute(
+        "SELECT r.id, r.usuario_id, u.nombre, u.email FROM reseteo_clave r "
+        "JOIN usuario u ON u.id = r.usuario_id "
+        "WHERE r.token_hash = ? AND r.usado IS NULL AND r.expira > ?",
+        (_hash_token(token or ""), db.ahora())).fetchone()
+    if not fila:
+        return None
+    ahora = db.ahora()
+    con.execute("UPDATE usuario SET clave_hash = ? WHERE id = ?",
+                (hashear_clave(nueva), fila["usuario_id"]))
+    con.execute("UPDATE reseteo_clave SET usado = ? WHERE usuario_id = ? AND usado IS NULL",
+                (ahora, fila["usuario_id"]))
+    con.execute("DELETE FROM sesion WHERE usuario_id = ?", (fila["usuario_id"],))
+    return dict(fila)
+
+
 def crear_sesion(con, usuario_id):
     token = secrets.token_hex(32)
     # MISMO reloj que db.ahora(): esta fecha se compara contra él más abajo

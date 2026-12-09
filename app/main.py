@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, db
+from . import auth, correo, db
 
 app = FastAPI(title="SebiDev", docs_url=None, redoc_url=None)
 
@@ -354,6 +354,90 @@ async def salir(request: Request, response: Response):
         con.close()
     response.delete_cookie(auth.COOKIE)
     return {"ok": True}
+
+
+# «Me olvidé la contraseña» sin depender de nadie (Ezequiel 09/12): el link
+# llega al correo del usuario, vale 30 minutos y sirve una vez. La respuesta es
+# la misma exista o no el correo, para no regalar quién tiene usuario.
+RESPUESTA_OLVIDE = ("Si ese correo tiene usuario en el tablero, te mandamos un link para "
+                    "elegir una contraseña nueva. Vale 30 minutos; mirá también en spam.")
+
+
+def _mail_reseteo(nombre, link):
+    nombre = (nombre or "").split()[0] or "Hola"
+    texto = (f"Hola {nombre}:\n\nPediste cambiar la contraseña del tablero SebiDev. "
+             f"Entrá a este link para elegir una nueva (vale {auth.MINUTOS_RESETEO} minutos "
+             f"y sirve una sola vez):\n\n{link}\n\nSi no fuiste vos, ignorá este correo: "
+             "tu contraseña sigue igual.\n")
+    html = f"""<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      color:#212529;max-width:480px;margin:0 auto;padding:24px">
+      <p style="font-size:15px">Hola {nombre}:</p>
+      <p style="font-size:15px">Pediste cambiar la contraseña del tablero <b>SebiDev</b>.</p>
+      <p style="margin:28px 0"><a href="{link}" style="background:#6b3e66;color:#fff;
+        text-decoration:none;padding:12px 22px;border-radius:8px;font-size:15px;
+        display:inline-block">Elegir una contraseña nueva</a></p>
+      <p style="font-size:13px;color:#646a70">El link vale {auth.MINUTOS_RESETEO} minutos
+        y sirve una sola vez. Si no fuiste vos, ignorá este correo: tu contraseña sigue
+        igual.</p></div>"""
+    return texto, html
+
+
+async def _mandar_reseteo(email, nombre, link):
+    ok, detalle = await asyncio.to_thread(
+        correo.enviar, email, "SebiDev: elegí una contraseña nueva", *_mail_reseteo(nombre, link))
+    print(f"reseteo de contraseña para {email}: {detalle}", flush=True)
+
+
+@app.post("/api/auth/olvide")
+async def olvide_clave(request: Request):
+    datos = await request.json()
+    email = str(datos.get("email") or "").strip().lower()[:200]
+    con = db.conectar()
+    try:
+        _mismo_origen(request)
+        fila = con.execute("SELECT id, nombre, email FROM usuario WHERE LOWER(email) = ?",
+                           (email,)).fetchone()
+        if fila:
+            # Uno cada 2 minutos por usuario, y 20 por hora en total: que nadie
+            # use el botón para llenarle la casilla a otro.
+            reciente = con.execute(
+                "SELECT COUNT(*) n FROM reseteo_clave WHERE usuario_id = ? "
+                "AND creado > datetime(?, '-2 minutes')", (fila["id"], db.ahora())).fetchone()["n"]
+            en_la_hora = con.execute(
+                "SELECT COUNT(*) n FROM reseteo_clave WHERE creado > datetime(?, '-1 hour')",
+                (db.ahora(),)).fetchone()["n"]
+            if not reciente and en_la_hora < 20:
+                ip = (request.headers.get("X-Forwarded-For") or
+                      (request.client.host if request.client else "")).split(",")[0].strip()
+                token = auth.crear_reseteo(con, fila["id"], ip[:60])
+                con.commit()
+                link = correo.url_base() + "/#/reset/" + token
+                # en segundo plano: que el tiempo de respuesta no delate si existe
+                asyncio.create_task(_mandar_reseteo(fila["email"], fila["nombre"], link))
+        await asyncio.sleep(0.4)
+        return {"ok": True, "mensaje": RESPUESTA_OLVIDE}
+    finally:
+        con.close()
+
+
+@app.post("/api/auth/reset")
+async def reset_clave(request: Request):
+    datos = await request.json()
+    nueva = datos.get("nueva") or ""
+    if len(nueva) < 8:
+        raise HTTPException(400, "La contraseña nueva tiene que tener al menos 8 caracteres")
+    con = db.conectar()
+    try:
+        _mismo_origen(request)
+        u = auth.usar_reseteo(con, str(datos.get("token") or ""), nueva)
+        if not u:
+            await asyncio.sleep(0.4)
+            raise HTTPException(400, "El link venció o ya se usó. Pedí otro desde "
+                                     "«¿Te olvidaste la contraseña?».")
+        con.commit()
+        return {"ok": True, "email": u["email"]}
+    finally:
+        con.close()
 
 
 @app.get("/api/auth/yo")

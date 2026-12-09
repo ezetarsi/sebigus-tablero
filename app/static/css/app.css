@@ -143,6 +143,17 @@ h1, h2, h3 { margin: 0; font-weight: 650; }
 #login p.sub { text-align: center; color: var(--tinta-3); margin: 4px 0 24px; font-size: 13px; }
 #login label { display: block; font-size: 13px; color: var(--tinta-2); margin: 14px 0 5px; }
 #login .mensaje { color: var(--rojo); font-size: 13px; min-height: 18px; margin-top: 10px; text-align: center; }
+#login .mensaje.ok { color: var(--cerrado); }
+#login .olvido {
+  display: block; margin: 14px auto 0; background: none; border: 0; padding: 4px;
+  color: var(--tinta-3); font: inherit; font-size: 12.5px; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+#login .olvido:hover { color: var(--tinta-2); }
+#login .aviso-login {
+  font-size: 13px; line-height: 1.5; color: var(--tinta-2); margin: 0 0 4px;
+  background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px;
+}
 
 .campo {
   width: 100%;

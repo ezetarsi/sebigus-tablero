@@ -546,6 +546,17 @@ CREATE TABLE IF NOT EXISTS chat_mensaje (
     creado TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_chat_msg ON chat_mensaje(sala_id, id);
+-- «Me olvidé la contraseña»: el link que llega por mail. Se guarda el HASH del
+-- token, nunca el token: quien lea la base no puede usar un link pendiente.
+CREATE TABLE IF NOT EXISTS reseteo_clave (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario_id INTEGER NOT NULL,
+    token_hash TEXT UNIQUE NOT NULL,
+    creado TEXT NOT NULL,
+    expira TEXT NOT NULL,
+    usado TEXT,
+    ip TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS clave_api (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     etiqueta TEXT NOT NULL,              -- de quien es, en palabras

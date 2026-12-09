@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>SebiDev · Tablero de desarrollo</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎫</text></svg>">
-  <link rel="stylesheet" href="/static/css/app.css?v=26">
+  <link rel="stylesheet" href="/static/css/app.css?v=27">
 </head>
 <body>
   <div id="fondo-glow"></div>
@@ -23,6 +23,25 @@
         <input class="campo" id="login-clave" type="password" autocomplete="current-password" required>
         <div class="mensaje" id="login-mensaje"></div>
         <button class="boton primario" type="submit" style="width:100%; justify-content:center; margin-top:6px">Entrar</button>
+        <button class="olvido" type="button" id="login-olvido">¿Te olvidaste la contraseña?</button>
+      </form>
+      <form id="form-olvide" hidden>
+        <p class="aviso-login">Poné tu correo y te mandamos un link para elegir una contraseña nueva.</p>
+        <label for="olvide-email">Correo</label>
+        <input class="campo" id="olvide-email" type="email" autocomplete="username" required>
+        <div class="mensaje" id="olvide-mensaje"></div>
+        <button class="boton primario" type="submit" style="width:100%; justify-content:center; margin-top:6px">Mandarme el link</button>
+        <button class="olvido" type="button" id="olvide-volver">Volver a entrar</button>
+      </form>
+      <form id="form-reset" hidden>
+        <p class="aviso-login">Elegí tu contraseña nueva.</p>
+        <label for="reset-nueva">Nueva (mínimo 8)</label>
+        <input class="campo" id="reset-nueva" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="reset-repetir">Repetila</label>
+        <input class="campo" id="reset-repetir" type="password" autocomplete="new-password" minlength="8" required>
+        <div class="mensaje" id="reset-mensaje"></div>
+        <button class="boton primario" type="submit" style="width:100%; justify-content:center; margin-top:6px">Guardar</button>
+        <button class="olvido" type="button" id="reset-volver">Volver a entrar</button>
       </form>
     </div>
   </div>
@@ -70,6 +89,6 @@
   <div id="avisos"></div>
 
   <script src="/static/js/graficos.js?v=18"></script>
-  <script src="/static/js/app.js?v=51"></script>
+  <script src="/static/js/app.js?v=52"></script>
 </body>
 </html>

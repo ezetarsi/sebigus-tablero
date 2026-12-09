@@ -12,3 +12,4 @@ hooks/sesiones.conf
 
 # Config local de Claude Code
 .claude/settings.local.json
+correo.env

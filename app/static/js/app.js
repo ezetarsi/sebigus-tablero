@@ -284,6 +284,7 @@
     if (estado.fuente) { estado.fuente.close(); estado.fuente = null; }
     $("#app").hidden = true;
     $("#login").hidden = false;
+    formLogin("form-login");
     setTimeout(() => $("#login-email").focus(), 50);
   }
 
@@ -431,6 +432,75 @@
         caja.classList.add("error");
         $("#login-mensaje").textContent = e.message;
       }
+    });
+  });
+
+  // ----- «¿Te olvidaste la contraseña?»: el link llega por mail, sin depender
+  // de nadie (09/12). La caja del login muestra uno de sus tres formularios.
+  let tokenReseteo = null;
+
+  function formLogin(cual) {
+    ["form-login", "form-olvide", "form-reset"].forEach((id) => { $("#" + id).hidden = id !== cual; });
+    ["login-mensaje", "olvide-mensaje", "reset-mensaje"].forEach((id) => {
+      $("#" + id).textContent = ""; $("#" + id).classList.remove("ok");
+    });
+  }
+
+  function sacudir() {
+    const caja = $("#login .caja");
+    caja.classList.remove("error");
+    void caja.offsetWidth;
+    caja.classList.add("error");
+  }
+
+  function mostrarReset(token) {
+    tokenReseteo = token;
+    // fuera de la barra: que no quede en el historial ni en una captura
+    history.replaceState(null, "", location.pathname);
+    mostrarLogin();
+    formLogin("form-reset");
+    setTimeout(() => $("#reset-nueva").focus(), 50);
+  }
+
+  $("#login-olvido").addEventListener("click", () => {
+    formLogin("form-olvide");
+    $("#olvide-email").value = $("#login-email").value;
+    setTimeout(() => $("#olvide-email").focus(), 50);
+  });
+  $("#olvide-volver").addEventListener("click", () => formLogin("form-login"));
+  $("#reset-volver").addEventListener("click", () => formLogin("form-login"));
+
+  $("#form-olvide").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    unaVez(botonSubmit(ev.target), async () => {
+      const msj = $("#olvide-mensaje");
+      msj.textContent = ""; msj.classList.remove("ok");
+      try {
+        const r = await api("/api/auth/olvide", { method: "POST",
+          json: { email: $("#olvide-email").value } });
+        msj.textContent = r.mensaje; msj.classList.add("ok");
+      } catch (e) { sacudir(); msj.textContent = e.message; }
+    });
+  });
+
+  $("#form-reset").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    unaVez(botonSubmit(ev.target), async () => {
+      const msj = $("#reset-mensaje");
+      const nueva = $("#reset-nueva").value;
+      msj.textContent = "";
+      try {
+        if (nueva !== $("#reset-repetir").value) throw new Error("Las dos no coinciden");
+        const r = await api("/api/auth/reset", { method: "POST",
+          json: { token: tokenReseteo, nueva } });
+        tokenReseteo = null;
+        ev.target.reset();
+        formLogin("form-login");
+        $("#login-email").value = r.email || "";
+        $("#login-mensaje").textContent = "Listo: entrá con la contraseña nueva.";
+        $("#login-mensaje").classList.add("ok");
+        setTimeout(() => $("#login-clave").focus(), 50);
+      } catch (e) { sacudir(); msj.textContent = e.message; }
     });
   });
 
@@ -3644,6 +3714,8 @@ muestra aparte de los tokens declarados por ticket, que siguen siendo estimados.
   // ------------------------------------------------------------- arranque
 
   (async function iniciar() {
+    const reseteo = location.hash.match(/^#\/reset\/([\w-]{20,})$/);
+    if (reseteo) { mostrarReset(reseteo[1]); return; }
     try {
       estado.usuario = await api("/api/auth/yo");
       mostrarApp();
