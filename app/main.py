@@ -2709,10 +2709,28 @@ async def decidir_revision(rid: int, request: Request):
                                      "Primero el revisor escribe título, resumen y "
                                      "veredicto (POST /api/revisiones/" + str(rid) +
                                      "/revisar) y recién después se decide.")
+        # Rechazar devuelve SOLO lo que el diagnóstico marcó para corregir
+        # (pedido de Ezequiel, 11/12): si hay bloqueantes o reparos, el motivo
+        # puede ir vacío y se arma con esos renglones; lo que escribas se suma
+        # arriba. Sin nada marcado, el motivo sigue siendo obligatorio: un
+        # rechazo sin un por qué el autor no lo puede corregir.
+        motivo_auto = False
         if not aprueba and not motivo:
-            # El rechazo SIN motivo no sirve: el autor tiene que poder corregir.
-            raise HTTPException(400, "Para rechazar hace falta el motivo: es lo que "
-                                     "el autor va a leer para saber qué corregir")
+            marcados = con.execute(
+                "SELECT texto, archivo, linea FROM revision_item WHERE revision_id = ? "
+                "AND tipo IN ('bloqueante','reparo') "
+                "ORDER BY CASE tipo WHEN 'bloqueante' THEN 0 ELSE 1 END, orden",
+                (rid,)).fetchall()
+            if not marcados:
+                raise HTTPException(400, "Para rechazar hace falta el motivo: es lo que "
+                                         "el autor va a leer para saber qué corregir")
+            motivo_auto = True
+            motivo = ("Devuelta con lo que marcó el diagnóstico para corregir en la "
+                      "rama:\n" + "\n".join(
+                          "  - " + x["texto"] + (" (" + x["archivo"] +
+                                                 (":" + str(x["linea"]) if x["linea"] else "") +
+                                                 ")" if x["archivo"] else "")
+                          for x in marcados))[:4000]
         # Hasta el 05/11 aprobar a producción exigía mandar el nombre exacto de
         # la rama. Ezequiel lo sacó: "que apruebe y aplique". El botón ya dice
         # lo que hace, el chip avisa que va a PRODUCCIÓN y ahora el avance se
@@ -2793,8 +2811,11 @@ async def decidir_revision(rid: int, request: Request):
                              "reinicies nada a mano.")
         else:
             _avisar_al_autor(con, f, "RECHAZADA la revisión " + str(rid) + " de tu rama " +
-                             f["rama"] + " (" + str(f["head"])[:8] + ").\n\nMotivo de " +
-                             quien + ":\n" + motivo + _reparos_de(con, rid) +
+                             f["rama"] + " (" + str(f["head"])[:8] + ")." +
+                             ("\n\nTe la devuelve " + quien + " con lo que marcó el "
+                              "diagnóstico." if motivo_auto
+                              else "\n\nMotivo de " + quien + ":\n" + motivo) +
+                             _reparos_de(con, rid) +
                              "\n\nCorregí eso y volvé a pushear la rama: cada push arma "
                              "una revisión nueva, porque la aprobación es de un commit y "
                              "no de la rama. La ficha entera, con el resumen y los diffs, "

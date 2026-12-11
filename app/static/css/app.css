@@ -1279,7 +1279,8 @@ pre.instrucciones {
 
 /* ------------------------------------------------------------------- toasts */
 
-#avisos { position: fixed; right: 20px; bottom: 20px; z-index: 70; display: grid; gap: 10px; }
+/* Arriba a la derecha: abajo tapaba la barra de decisión (Aprobar/Rechazar). */
+#avisos { position: fixed; right: 20px; top: 20px; z-index: 70; display: grid; gap: 10px; }
 .aviso {
   background: var(--superficie-3);
   border: 1px solid var(--borde-fuerte);

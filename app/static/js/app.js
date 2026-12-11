@@ -117,11 +117,12 @@
     nodo.className = "aviso " + (tipo || "");
     nodo.textContent = texto;
     $("#avisos").appendChild(nodo);
+    // Los «ok» se van rápido; los errores quedan más, que hay que leerlos.
     setTimeout(() => {
       nodo.style.transition = "opacity .4s";
       nodo.style.opacity = 0;
       setTimeout(() => nodo.remove(), 450);
-    }, 3600);
+    }, tipo === "error" ? 3600 : 2200);
   }
 
   // Anti doble-submit: deshabilita el botón mientras el request está en vuelo.
@@ -2750,7 +2751,9 @@
               ${esc(r.base)}, actualiza ${esc(r.modulos || "los módulos")} y reinicia</span>` : ""}
           </div>
           <textarea class="campo" id="rev-motivo" rows="1"
-            placeholder="Si rechazás: qué tiene que corregir EN SU RAMA (lo lee el autor)"></textarea>
+            placeholder="${aCorregir.length
+              ? `Si rechazás, le vuelven solas las ${aCorregir.length} cosa${aCorregir.length === 1 ? "" : "s"} a corregir. Si querés sumarle algo, escribilo acá`
+              : "Si rechazás: qué tiene que corregir EN SU RAMA (lo lee el autor)"}"></textarea>
           <div class="rev-barra-botones">
             <button class="boton peligro" id="rev-rechazar">Rechazar</button>
             ${revisada ? `<button class="boton primario" id="rev-aprobar">Aprobar y aplicar</button>`
@@ -2798,7 +2801,9 @@
       caja.classList.toggle("crecida", !!caja.value.trim()));
     $("#rev-rechazar").addEventListener("click", () => {
       const motivo = $("#rev-motivo").value.trim();
-      if (!motivo) {
+      // Con cosas marcadas para corregir, rechazar las devuelve solas: el
+      // motivo es opcional y se suma arriba (Ezequiel, 11/12).
+      if (!motivo && !aCorregir.length) {
         aviso("Escribí por qué lo rechazás: es lo que el autor va a leer para corregir", "error");
         $("#rev-motivo").focus();
         return;
@@ -2807,8 +2812,10 @@
         try {
           await api(`/api/revisiones/${r.id}/decidir`, { method: "POST",
             json: { aprobar: false, motivo } });
-          aviso("Rechazada. El autor ya puede ver el motivo.", "ok");
-          vistaRevision(id, true);
+          aviso(motivo ? "Rechazada. El autor ya puede ver el motivo."
+            : `Rechazada. Le volvieron al autor las ${aCorregir.length} cosa${aCorregir.length === 1 ? "" : "s"} a corregir.`, "ok");
+          // A la lista, igual que al aprobar (Ezequiel, 11/12).
+          location.hash = "#/revisiones";
         } catch (e) { aviso(e.message, "error"); }
       });
     });
