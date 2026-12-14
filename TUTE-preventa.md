@@ -90,7 +90,7 @@ y tiene su forma de trabajarse (punto 8).
 | Usuario | `admin` (con llave) | `sebigus-sv` (con llave) |
 | Qué corre | el Odoo que usa la empresa + todas las apps web + el tablero | el Odoo de pruebas y las copias de las apps |
 | `sudo` | sí, sin contraseña | **no hay** |
-| Vos | **no entrás** (punto 9) | entrás con tu llave |
+| Vos | **sólo leés**: SQL como `tute` (punto 9) | entrás con tu llave |
 
 Tu llave es **tuya**: nunca se comparte una llave entre dos personas —se pierde
 el rastro de quién entró, y revocársela a uno se la revoca a los dos—. Si tenés
@@ -331,8 +331,24 @@ Casi todo lo que hagas en la preventa tiene un vecino en el catálogo: avisá.
 - **Mergear o pushear a `main`**, o aplicar tu rama a mano en un server.
 - **Instalar, actualizar o reiniciar en PRODUCCIÓN**: ni `-u`, ni reinicios, ni
   `pip install`, ni `systemctl`. **En testing todo eso sí es tuyo** — ver §7bis.
-- **Producción**: no entrás, y es a propósito. Todo arreglo de producción va al
-  **panel de aprobaciones** o entra por una revisión que aprueba Ezequiel.
+- **Producción: LEÉS, no escribís.** Desde el 14/12/2026 (pedido de Ezequiel)
+  tenés lectura de producción **siempre**, sin pedirla: SQL de sólo lectura
+  contra `odoo_prod` con tu llave, como usuario `tute`:
+
+  ```bash
+  ssh tute@191.239.245.105 "select id, name from res_partner limit 5"
+  ssh tute@191.239.245.105 --csv "select ..."     # sale en CSV
+  ssh tute@191.239.245.105 < consulta.sql          # el SQL por la entrada
+  ```
+
+  No hay consola: ese SSH sólo corre SQL (sale con encabezado y tabuladores;
+  hasta 20.000 filas). Lees **toda la base menos los secretos**: claves de
+  usuarios, API keys, tokens, certificados de ARCA, el valor de
+  `ir_config_parameter` y el Control de actividad. Si te da `permission denied`
+  en algo así, es a propósito: no lo pidas por otro lado. La transacción es de
+  sólo lectura y el rol no tiene permiso de escribir.
+  **Escribir en producción sigue sin ser tuyo**: todo arreglo va al **panel de
+  aprobaciones** o entra por una revisión que aprueba Ezequiel.
   La preventa es de **sólo lectura** sobre Odoo, con una sola excepción: la
   aprobación financiera de un pedido. Cualquier otra escritura hacia Odoo es un
   error, no una función nueva.

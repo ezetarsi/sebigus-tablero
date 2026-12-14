@@ -214,8 +214,24 @@ Si desde casa te falta algo que sólo se ve por SSH —el log de Odoo, típicame
   instalar un módulo, ni `pip install`, ni `systemctl`. **En testing todo eso sí
   es tuyo y no tenés que pedir permiso** — ver §7bis. Lo que no se toca es
   producción.
-- **Producción**: no tenés acceso, y es a propósito. Todo arreglo de producción
-  va al **panel de aprobaciones** o entra por una revisión que aprueba Ezequiel.
+- **Producción: LEÉS, no escribís.** Desde el 14/12/2026 (pedido de Ezequiel)
+  tenés lectura de producción **siempre**, sin pedirla: SQL de sólo lectura
+  contra `odoo_prod` con tu llave, como usuario `tute`:
+
+  ```bash
+  ssh tute@191.239.245.105 "select id, name from res_partner limit 5"
+  ssh tute@191.239.245.105 --csv "select ..."     # sale en CSV
+  ssh tute@191.239.245.105 < consulta.sql          # el SQL por la entrada
+  ```
+
+  No hay consola: ese SSH sólo corre SQL (sale con encabezado y tabuladores;
+  hasta 20.000 filas). Lees **toda la base menos los secretos**: claves de
+  usuarios, API keys, tokens, certificados de ARCA, el valor de
+  `ir_config_parameter` y el Control de actividad. Si te da `permission denied`
+  en algo así, es a propósito: no lo pidas por otro lado. La transacción es de
+  sólo lectura y el rol no tiene permiso de escribir.
+  **Escribir en producción sigue sin ser tuyo**: todo arreglo va al **panel de
+  aprobaciones** o entra por una revisión que aprueba Ezequiel.
 - **Lo de otras sesiones**: el repo tiene varias manos. No commitees cambios
   ajenos que encuentres sueltos en el árbol.
 
