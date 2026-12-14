@@ -1,0 +1,15 @@
+# /etc/ssh/sshd_config.d/61-tito-lectura.conf
+# Usuario tito (sesiones de Tito): sólo SQL de lectura contra odoo_prod.
+# Pedido de Ezequiel 14/12/2026. Ver /usr/local/bin/tito-sql.
+Match User tito
+    ForceCommand /usr/local/bin/tito-sql
+    PermitTTY no
+    AllowTcpForwarding no
+    AllowStreamLocalForwarding no
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTunnel no
+
+# /etc/cron.d/tito-lectura
+# Lectura de produccion para las sesiones de Tito: suma tablas nuevas y vuelve a sacar secretos (SebiDev, 14/12/2026)
+45 4 * * * postgres cd /tmp && psql -d odoo_prod -v ON_ERROR_STOP=1 -q -f /usr/local/lib/tito-lectura/permisos.sql

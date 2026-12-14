@@ -9,7 +9,7 @@ tablas y columnas con claves; ver /usr/local/lib/tute-lectura/permisos.sql).
 
 Uso, desde la máquina de Mati:
     ssh tute@191.239.245.105 "select id, name from res_partner limit 5"
-    ssh tute@191.239.245.105 --csv "select ..."      (sale en CSV)
+    ssh tute@191.239.245.105 "csv select ..."        (sale en CSV)
     ssh tute@191.239.245.105 < consulta.sql           (el SQL por la entrada)
 
 Sale con encabezado y columnas separadas por tabulador. Es psycopg2 y no psql
@@ -18,6 +18,7 @@ tiene que haber forma de salir del SQL.
 """
 import csv
 import os
+import re
 import sys
 
 import psycopg2
@@ -28,9 +29,12 @@ LIMITE_FILAS = 20000
 def main():
     pedido = os.environ.get("SSH_ORIGINAL_COMMAND", "").strip()
     formato_csv = False
-    if pedido.startswith("--csv"):
+    # «csv» adelante del SQL: sale en CSV. Va sin guiones porque el cliente ssh
+    # toma un «--csv» suelto como opción suya y no lo manda.
+    m = re.match(r"(?i)(--csv|csv)\b\s*", pedido)
+    if m:
         formato_csv = True
-        pedido = pedido[len("--csv"):].strip()
+        pedido = pedido[m.end():].strip()
     sql = pedido or sys.stdin.read()
     if not sql.strip():
         sys.stderr.write(__doc__)

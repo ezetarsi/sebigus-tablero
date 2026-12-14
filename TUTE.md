@@ -220,7 +220,7 @@ Si desde casa te falta algo que sólo se ve por SSH —el log de Odoo, típicame
 
   ```bash
   ssh tute@191.239.245.105 "select id, name from res_partner limit 5"
-  ssh tute@191.239.245.105 --csv "select ..."     # sale en CSV
+  ssh tute@191.239.245.105 "csv select ..."       # sale en CSV
   ssh tute@191.239.245.105 < consulta.sql          # el SQL por la entrada
   ```
 

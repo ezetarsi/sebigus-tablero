@@ -337,7 +337,7 @@ Casi todo lo que hagas en la preventa tiene un vecino en el catálogo: avisá.
 
   ```bash
   ssh tute@191.239.245.105 "select id, name from res_partner limit 5"
-  ssh tute@191.239.245.105 --csv "select ..."     # sale en CSV
+  ssh tute@191.239.245.105 "csv select ..."       # sale en CSV
   ssh tute@191.239.245.105 < consulta.sql          # el SQL por la entrada
   ```
 
