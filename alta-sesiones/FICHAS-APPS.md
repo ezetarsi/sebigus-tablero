@@ -26,7 +26,7 @@ ficha:
 > | App | Repo (SSH) | Rama base |
 > |---|---|---|
 > | Catálogo web | `git@github.com:ezetarsi/sebigus-catalogo.git` | `master` |
-> | Preventa web | `git@github.com:ezetarsi/sebigus-preventa.git` | `main` |
+> | Preventa web | `git@github.com:ezetarsi/preventa-web.git` | `main` |
 > | Compras web | `git@github.com:ezetarsi/sebigus-compras.git` | `master` |
 > | Tablero SebiDev | `git@github.com:ezetarsi/sebigus-tablero.git` | `main` |
 > | WMS (web + app) | `git@github.com:ezetarsi/sebigus-wms.git` | `main` |
@@ -158,7 +158,7 @@ En la plantilla: **borrar el punto 6, dejar el 6bis.**
 | `{{PROYECTO}}` | `preventa` |
 | `{{RAMA_PREFIJO}}` | `tute_preventa` |
 | `{{CARPETA_LOCAL}}` | `C:\preventa` |
-| `{{REPO}}` | `sebigus-preventa`, base `main`. El deploy es `tar` + `ssh`, aparte del repo |
+| `{{REPO}}` | `preventa-web`, base `main`. El deploy es `tar` + `ssh`, aparte del repo |
 | `{{TESTING}}` | `http://192.168.30.85:8096` |
 | `{{PROD}}` | `https://preventa.sebigus.com.ar` |
 | `{{BASE}}` | SQLite · `/mnt/datos/preventa` (prod), `data/` (testing) |
